@@ -11,45 +11,59 @@ export interface RestingArm {
 }
 export interface Posture {
   turn:number
-  lift:number
-  tilt:number
   left?:RestingArm
   right?:RestingArm
   curl?:number
+  squint:number
   smile?:number
 }
 
 function atBelt(side:number):RestingArm{
-  return {wrist:[.197*side,1.078,-.077],elbow:[.86*side,-.25,.62],
+  return {wrist:[.151*side,1.021,-.086],elbow:[.70*side,-.78,.4],
     fingers:[-.35*side,-.64,-.68],palm:[-.8*side,.02,.37],curl:.26}
 }
 function onStrap(side:number):RestingArm{
-  return {wrist:[.096*side,1.184,-.21],elbow:[.91*side,-1.5,-.04],
-    fingers:[-.7*side,.67,.27],palm:[-.05*side,-.17,.89],curl:.58}
+  return {wrist:[.096*side,1.184,-.220],elbow:[.91*side,-1.5,-.04],
+    fingers:[-.7*side,.67,.105],palm:[-.05*side,-.17,.89],curl:.43}
 }
-const folded={
-  left:{wrist:[.094,1.128,-.197],elbow:[-1,-1.6,-.45],
-    fingers:[.81,.23,.49],palm:[-.36,.19,.82],curl:.24},
-  right:{wrist:[-.085,1.248,-.238],elbow:[1,-1.28,-.78],
-    fingers:[-.87,.13,.44],palm:[.38,-.27,.89],curl:.22},
-} satisfies Pick<Posture,'left'|'right'>
+function folded(reach:number,z:number,towards:number):Pick<Posture,'left'|'right'> {
+  return {
+    left:{wrist:[reach,1.214,z-.006],elbow:[-.95,-1.6,-.53],
+      fingers:[.87,.13,towards],palm:[-.38,-.32,.89],curl:.21},
+    right:{wrist:[-.092,1.063,-.208],elbow:[.85,-1.6,-.52],
+      fingers:[-.81,.22,.52],palm:[.36,.19,.82],curl:.32},
+  }
+}
 const parade={
-  left:{wrist:[-.044,1.132,.193],elbow:[-1,-.92,.42],
+  left:{wrist:[-.046,1.06,.216],elbow:[-.43,-1.48,.19],
     fingers:[.96,-.11,-.09],palm:[-.28,.06,-.98],curl:.18},
-  right:{wrist:[.072,1.082,.225],elbow:[1,-.93,.55],
+  right:{wrist:[.045,.984,.259],elbow:[.39,-1.57,.22],
     fingers:[-.94,.15,-.15],palm:[.45,-.16,-.85],curl:.43},
 } satisfies Pick<Posture,'left'|'right'>
 
+const carving: RestingArm = {
+  wrist:[.052,1.101,-.231],elbow:[.75,-1.63,.24],
+  fingers:[-.86,.19,-.16],palm:[.13,-.06,.93],curl:.64,
+}
+const relaxed: RestingArm = {
+  wrist:[.03,1.038,-.214],elbow:[.36,-1.64,.26],
+  fingers:[-.81,-.53,.02],palm:[.1,-.16,.92],curl:.26,
+}
+const hip: RestingArm = {
+  wrist:[.144,.987,-.186],elbow:[1.75,-.74,.09],
+  fingers:[-.32,-.52,-.8],palm:[-.99,.15,.24],curl:.31,
+}
+
 export const postures:Posture[]=[
-  {turn:.52,lift:-.083,tilt:.009},                                  // Violet
-  {turn:.59,lift:.025,tilt:.11,left:atBelt(-1),smile:1},            // Rhiannon
-  {turn:.38,lift:.042,tilt:.135,right:onStrap(1),smile:1},          // Ridoc
-  {turn:-.3,lift:-.024,tilt:-.106,...folded},                       // Sawyer
-  {turn:-.12,lift:-.19,tilt:.024,curl:.69},                         // Jack
-  {turn:.52,lift:.009,tilt:-.045,...parade},                        // Dain
-  {turn:-.47,lift:.068,tilt:-.139,...folded},                       // Imogen
-  {turn:-.48,lift:-.017,tilt:-.114,left:onStrap(-1)},              // Bodhi
-  {turn:-.49,lift:.023,tilt:.066,...folded},                        // Xaden
-  {turn:.48,lift:.085,tilt:-.058,right:atBelt(1),curl:.36},         // Garrick
-  {turn:-.27,lift:.025,tilt:-.115,right:atBelt(1),smile:1},          // Liam
+  {turn:.982,squint:.050},                              // Violet
+  {turn:.93,squint:.139,left:atBelt(-1),smile:1},       // Rhiannon
+  {turn:.708,squint:.082,right:hip,smile:.91},          // Ridoc
+  {turn:-.71,squint:.079,...folded(.104,-.244,.34)},    // Sawyer
+  {turn:-.205,squint:.058,curl:.69},                    // Jack
+  {turn:1.116,squint:.041,...parade},                   // Dain
+  {turn:-.56,squint:.066,...folded(.114,-.234,.36)},    // Imogen
+  {turn:-.57,squint:.036,left:onStrap(-1)},             // Bodhi
+  {turn:-.65,squint:.105,...folded(.11,-.253,.33)},     // Xaden
+  {turn:.825,squint:.076,right:relaxed,curl:.36},       // Garrick
+  {turn:.872,squint:.095,right:carving,smile:1},        // Liam
 ]

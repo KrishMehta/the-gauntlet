@@ -27,7 +27,11 @@
 [data-input=keys] .zoom-hint{font-size:0}
 [data-input=keys] .zoom-hint::after{content:' · Click to zoom';font-size:clamp(14px,2.1dvh,25px)}
 @media (orientation:portrait){
-  .model.ready .turn-help{top:var(--edge-y);bottom:auto;left:auto;right:var(--edge-x);transform:none;font-size:14px}
+  .model.ready .turn-help{bottom:26%;left:max(4vw,env(safe-area-inset-left));transform:none;
+    flex-direction:column;gap:.3em;max-width:23vw;font-size:clamp(11px,3.45vw,16px);white-space:normal;line-height:1.3;text-align:center}
+  .turn-help .zoom-hint{display:block;font-size:0}
+  .turn-help .zoom-hint::after{content:'Tap to zoom';font-size:clamp(11px,3.45vw,16px)}
+  [data-input=keys] .turn-help .zoom-hint::after{content:'Click to zoom';font-size:clamp(11px,3.45vw,16px)}
 }
 @media (max-height:500px) and (orientation:landscape){
   .model.ready .turn-help{font-size:12px;left:24%}

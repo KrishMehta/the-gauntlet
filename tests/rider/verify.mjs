@@ -13,10 +13,15 @@ function checkModel(key,model,low){
     assert.ok(model[property],key+' '+property)
   }
   assert.equal(model.glError,0,key+' WebGL error')
-  assert.ok(model.tris>0 && model.tris<=(low?20000:125000),key+' triangle budget')
-  // One test floor, eight surface draws, and up to five shadow draws.
-  assert.ok(model.calls>1 && model.calls<=(low?9:14),key+' draw calls')
-  assert.equal(model.ghostCalls,17,key+' ghost depth and color passes')
+  // Full geometry includes the close-up facial subdivision and hair.
+  // The crowd and trial ghost stay inside their original 20k budget.
+  assert.ok(model.tris>0 && model.tris<=(low?20000:165000),key+' triangle budget '+model.tris)
+  const carving=key.endsWith('-10')
+  assert.equal(model.carving,carving,key+' carved dragon')
+  // One floor, eight rider draws and up to five shadows. Liam also
+  // carries a rigid carving that changes hands independently of his kit.
+  assert.ok(model.calls>1 && model.calls<=(low?9:14)+(carving?(low?1:2):0),key+' draw calls')
+  assert.equal(model.ghostCalls,carving?19:17,key+' ghost depth and color passes')
 }
 
 function checkIdle(key,test){
@@ -155,13 +160,13 @@ try{
       const restored=parts.every((p,i)=>p.material===materials[i])
       const shadows=low?parts.every(p=>!p.castShadow):rendered.some(p=>p.castShadow)
       const gl=window.gl.getContext()
-      return {kit,tris,renderedTris:stats.tris,calls:stats.calls,ghostCalls:ghost.calls,bones:parts[0].skeleton.bones.length,
+      return {kit,tris,carving:rendered.some(m=>m.name==='Carving'),renderedTris:stats.tris,calls:stats.calls,ghostCalls:ghost.calls,bones:parts[0].skeleton.bones.length,
         topology,shared,translucent,blade,restored,shadows,glError:gl.getError()}
     }
     async function costume(){
       const rider=window.rider
       const parts=rider.group.children.filter(n=>n.isSkinnedMesh)
-      const gear=parts.filter(p=>/^(?:Uniform|Kit\d+|HeldBlade|StowedGrip)$/.test(p.name))
+      const gear=parts.filter(p=>/^(?:Uniform|Kit\d+|Carving|HeldBlade|StowedGrip)$/.test(p.name))
       const gearTriangles=()=>gear.reduce((n,p)=>n+p.geometry.index.count/3,0)
       const originalCost=gearTriangles()
       const original=parts.map(m=>m.geometry)
@@ -190,7 +195,26 @@ try{
       const expression=()=>face.morphTargetInfluences[face.morphTargetDictionary.Smile]
       window.render({pose:{portrait:true}})
       const portrait=expression()
+      const lids=face.morphTargetInfluences[face.morphTargetDictionary.Blink]
+      const lashes=rider.group.getObjectByName('Lashes')
+      const lashPose=lashes.morphTargetInfluences[lashes.morphTargetDictionary.Blink]
+      if(!(lids>0&&lids<=1&&lashPose===lids))throw Error('Eyelids out of sync '+index)
+      const eyes=rider.group.getObjectByName('Eyes')
+      const gaze=()=>eyes.morphTargetInfluences[eyes.morphTargetDictionary.Portrait]
+      if(gaze()!==1)throw Error('Missing portrait gaze '+index)
+      if(index===10){
+        const dragon=rider.group.getObjectByName('Carving')
+        const attached=()=>dragon.skeleton.bones[dragon.geometry.attributes.skinIndex.getX(0)].name
+        if(attached()!=='PalmR')throw Error('Unheld keepsake')
+        const held=dragon.geometry
+        await rider.setLowCostume(true)
+        if(attached()!=='PalmR'||dragon.geometry===held)throw Error('Lost carving during detail change')
+        await rider.setLowCostume(false)
+        window.render({state:'jump'})
+        if(attached()!=='Pelvis')throw Error('Carving must return to the belt for play')
+      }
       window.render({state:'sprint'})
+      if(gaze()!==0)throw Error('Portrait gaze carried into gameplay '+index)
       const running=expression()
       window.render({state:'win'})
       window.render({state:'win'})
@@ -320,11 +344,12 @@ try{
    for(const index of [0,1,2,3,4,5,6,7,8,9,10]){
      checkModel('hero-'+index,results['hero-'+index],false)
      const smile=results['smile-'+index]
-     assert.equal(smile.portrait,[1,2,10].includes(index)?1:0,'portrait expression '+index)
+     // Ridoc's half smile leaves less of the teeth exposed.
+     assert.equal(smile.portrait,({1:1,2:.91,10:1})[index]??0,'portrait expression '+index)
      assert.ok(smile.running<.01&&smile.summit>.9,'expression responds to play and finish '+index)
      const swap=results['costume-'+index]
      checkModel('costume-'+index,swap.test,false)
-     assert.deepEqual(swap.changed,['HeldBlade','Kit'+index,'StowedGrip','Uniform'])
+     assert.deepEqual(swap.changed,[...(index===10?['Carving']:[]),'HeldBlade','Kit'+index,'StowedGrip','Uniform'])
      assert.ok(swap.restored && swap.materials && swap.masks,'costume swap '+index)
      assert.ok(swap.reducedCost<=swap.originalCost*.25,'reduce equipment geometry by at least 75% for '+index)
      checkModel('low-'+index,results['low-'+index],true)

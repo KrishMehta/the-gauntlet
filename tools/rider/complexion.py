@@ -106,9 +106,8 @@ def bristles(u,v,angle,length,width,height):
     return result
 
 
-def beard(rng,index,uv,x,y,z,lip,shape):
-    """Grade growth by anatomical region, then lay individual short hairs."""
-    amount=[0,0,.04,.14,0,1.,0,.045,.35,.19,.03][index]
+def beard_growth(index,x,y,z,lip):
+    """Coverage and direction fields in the local face frame (mm)."""
     a=abs(x)
     sweep=lip-11.1+.0135*a*a
     upper=ease(27,18,a)*ease(6.4,1.5,abs(sweep))
@@ -116,15 +115,22 @@ def beard(rng,index,uv,x,y,z,lip,shape):
     corner=.63*ease(29,23,a)*ease(18,23,a)*ease(-12,-3,lip)*ease(11,4,lip)
     centre=ease(11,6,a)*ease(-8,-13,lip)*ease(-24,-21,lip)
     chin=ease(-11,-24,lip)*ease(-53,-37,lip)*ease(-50,-97,z)
-    jaw=ease(18,35,a)*ease(-24,-54,y+.8*(60-a))*ease(-119,-91,y)*ease(-46,-73,z)
-    side=ease(50,62,a)*ease(-9,-33,y)*ease(-86,-61,y)*ease(-46,-73,z)
+    jaw=ease(16,39,a)*ease(-33,-66,y+1.05*(60-a))*ease(-119,-97,y)*ease(-34,-77,z)
+    side=ease(46,68,a)*ease(-3,-36,y)*ease(-92,-62,y)*ease(-42,-77,z)
     growth=np.maximum.reduce([upper,corner,centre,chin,jaw,side])
-    growth*=ease(-39,-65,z)
+    growth*=ease(-28,-64,z)
     # Leave the mucosal margin and earlobes completely clear.
     clear=ease(.85,1.28,np.hypot(a/23.,(lip+.12)/8.75))
-    growth*=clear*ease(73,61,a)
+    growth*=clear*ease(77,61,a)
     if index==8:
         growth*=.39+.61*ease(-39,-69,y)
+    return growth,upper,side
+
+
+def beard(rng,index,uv,x,y,z,lip,shape):
+    """Grade growth by anatomical region, then lay individual short hairs."""
+    amount=[0,0,.04,.14,0,1.,0,.045,.35,.19,.03][index]
+    growth,upper,side=beard_growth(index,x,y,z,lip)
     # The face island is rotated. Its horizontal texture direction leads
     # from the forehead toward the chin, with the whiskers sweeping out.
     pick=rng.random(x.shape)<growth*(.035+.11*amount+.19*amount*upper)
@@ -135,7 +141,7 @@ def beard(rng,index,uv,x,y,z,lip,shape):
                    angle,length,shape[1],shape[0])
     if index==8:roots=gaussian_filter(roots,.47)
     hair=np.minimum(1.,roots[uv]*1.22)
-    density=(.403+.09*upper)*amount*growth
+    density=(.325+.09*upper)*amount*growth
     return density+(1.-density)*hair*(amount**.72)*.56*np.sqrt(growth)
 
 
@@ -162,7 +168,7 @@ def relic(x,y,z):
         target=PchipInterpolator(h,arc)(y[take])
         width=PchipInterpolator(h,r)(y[take])
         distance=np.abs(azimuth[take]-target)-width
-        line[take]=np.maximum(line[take],ease(.59,-.55,distance))
+        line[take]=np.maximum(line[take],ease(.8,-.7,distance))
     return line
 
 
@@ -214,7 +220,7 @@ def details(f,image,valid,coord):
     if i==8:
         # Dark, faded ink under the surface, visible above the collar.
         ink=relic(x,h,z)
-        albedo*=1.-ink[:,None]*[.82,.69,.57]
+        albedo*=1.-ink[:,None]*[.67,.595,.51]
         # Raised pale scar with a muted pink margin and healed irregularities.
         scale=ease(-26,-10,y)*ease(43,23,y)*front
         d=wound(x,y)+rng.normal(0,.094,len(x))

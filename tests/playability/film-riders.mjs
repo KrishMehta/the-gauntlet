@@ -55,8 +55,16 @@ export function showcase(page){
         await photo(i)
         await ready()
         await wait(i===0?1530:1000)
-        await model([0,2,3,4,5,6,8].includes(i),i===9)
-        await wait(i===9?530:i===0?1790:1230)
+        // Linger on each face. Turn the last rider to show the twin scabbards
+        // and the fitted jacket at full length before the reward sequence.
+        await model(true)
+        await wait(i===0?1950:1520)
+        if(i===9){
+          await act('model')
+          await wait(270)
+          await model(false,true)
+          await wait(620)
+        }
         await act('model')
       }
       await act('rider-'+LIAM)

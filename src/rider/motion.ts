@@ -1,5 +1,6 @@
 import { Bone, Euler, Matrix4, Quaternion, Vector3, type Group, type Skeleton, type SkinnedMesh } from 'three'
 import { postures } from './posture'
+import { portraitFrames } from './portrait'
 import { mantleStep } from './mantle'
 import { movingFloor, settleBoot } from './support'
 import { POST_GAP, getDeck, zAt } from '../sim/course'
@@ -453,10 +454,19 @@ export class Motion {
     b.Chest.local(-forward * .67 + breathe * 1.61 + quake, -yaw * 1.48 - twist + .010 * cos(t * 1.22),
       -.13 * lean + .027 * w.balance * sin(t * 3.4) + .10 * w.pull * press)
     const lookUp = (.038 + .026 * cos(.51 * t)) * w.idle + .213 * ascent + .134 * w.swing - .27 * w.fall + .12 * w.win - relief * .24
-    const glance = -.86 * (c.portrait?.turn ?? 0)
-    b.Neck.local(forward * .39 - .022 + .012 * cos(t) + lookUp * .4, .022 * sin(t * .82) + glance * .36, .07 * lean)
-    b.Head.local(forward * .36 + .018 * sin(t * .85) + lookUp * .6 + (c.portrait?.lift ?? 0),
-      yaw * .62 + .054 * sin(t * .74) + glance * .64, .066 * lean + .011 * sin(.59 * t) + (c.portrait?.tilt ?? 0))
+    if (c.portrait) {
+      const [heading, pitch, tilt] = portraitFrames[this.index]
+      const orient = angles(pitch + .009 * sin(t * .85), heading - c.portrait.turn + .015 * sin(t * .74),
+        tilt + .006 * sin(.59 * t))
+      // Distribute the turn across the cervical joints. The head stays
+      // steady as the chest rises and the shoulders follow the breath.
+      b.Neck.absolute(b.Chest.rotation.clone().slerp(orient, .38))
+      b.Head.absolute(orient)
+    } else {
+      b.Neck.local(forward * .39 - .022 + .012 * cos(t) + lookUp * .4, .022 * sin(t * .82), .07 * lean)
+      b.Head.local(forward * .36 + .018 * sin(t * .85) + lookUp * .6,
+        yaw * .62 + .054 * sin(t * .74), .066 * lean + .011 * sin(.59 * t))
+    }
   }
 
   private contact(side: number, c: Sample): Grip | undefined {
@@ -653,15 +663,18 @@ export class Motion {
     for (const side of sides) {
       b['Skirt' + sideLabel(side)].local(-.024 - .08 * run + .042 * sin(phase + side), side * .019, 0)
     }
-    const blinkPhase = (t * .84 + .071 * sin(t * .41)) % 3.3
-    const blink = clamp(1 - abs(blinkPhase - 1.74) / .079)
+    // The upper lid sweeps down quickly, rests, then opens more slowly.
+    // Vary the cadence so the line of cadets does not blink in unison.
+    const blinkPhase = (t * (.84 + .047 * sin(this.index * 3.71)) + .071 * sin(t * .41)) % 3.3
+    const blink = envelope(1.649, 1.718, blinkPhase) * (1 - envelope(1.729, 1.852, blinkPhase))
     for (const mesh of this.face) {
       const ids = mesh.morphTargetDictionary!
       const weight = mesh.morphTargetInfluences!
-      if (ids.Blink != null) weight[ids.Blink] = blink
-      if (ids.Glance != null) weight[ids.Glance] = (.44 * Math.tanh(5 * sin(1.13 * t + .7))
+      if (ids.Blink != null) weight[ids.Blink] = mix(c.portrait?.squint ?? 0, 1, blink)
+      if (ids.Portrait != null) weight[ids.Portrait] = c.portrait ? 1 : 0
+      if (ids.Glance != null) weight[ids.Glance] = c.portrait ? .086 * Math.tanh(6 * sin(t * .98)) : (.44 * Math.tanh(5 * sin(1.13 * t + .7))
         + .19 * Math.tanh(8 * cos(2.03 * t))) * w.idle - .23 * c.lean
-      if (ids.Look != null) weight[ids.Look] = .23 * sin(.65 * t) * w.idle
+      if (ids.Look != null) weight[ids.Look] = c.portrait ? .055 * sin(t * .91) : .23 * sin(.65 * t) * w.idle
         + .57 * (w.hang + w.rope + w.climb + w.dagger) - .42 * (walk + w.jump)
       if (ids.Breathe != null) weight[ids.Breathe] = min(1, .14 + c.fatigue * .71 + run * .27) * (.62 + .38 * cos(this.breathClock))
       if (ids.Smile != null) weight[ids.Smile] = c.portrait?.smile ?? w.win * (1 - c.relief)

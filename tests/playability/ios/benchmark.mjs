@@ -15,17 +15,24 @@ const intro=330
 const {inputs,done}=plan({mode:'presentation',intro,simple:true,barTime:.46,orbTime:.538})
 if(!done)throw Error('Input plan did not finish')
 function measure(inputs,codes,intro){
-  const frames=[],errors=[],obstacles=[]
+  const frames=[],errors=[],obstacles=[],moves=[]
   const id=k=>document.getElementById(k)
   let held=[],at=0,first=0,previous=''
   const key=(type,k)=>document.dispatchEvent(new KeyboardEvent(type,{code:codes[k],key:k,bubbles:true,cancelable:true}))
   addEventListener('error',e=>errors.push(String(e.message)))
   addEventListener('unhandledrejection',e=>errors.push(String(e.reason)))
+  function press(next,clock,reason='route') {
+    for(const k of held)if(!next.includes(k))key('keyup',k)
+    for(const k of next)if(!held.includes(k))key('keydown',k)
+    held=next
+    moves.push([clock,next,reason])
+  }
+  let stepUntil=0
   const report=(screen,clock)=>{
     const canvas=id('vista')
     const gl=canvas.getContext('webgl2')
     const ext=gl.getExtension('WEBGL_debug_renderer_info')
-    fetch('/result',{method:'POST',body:JSON.stringify({screen,clock,frames,obstacles,actions:at,errors,
+    fetch('/result',{method:'POST',body:JSON.stringify({screen,clock,frames,obstacles,moves,actions:at,errors,
         gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',
         userAgent:navigator.userAgent,viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height]})})
   }
@@ -44,10 +51,19 @@ function measure(inputs,codes,intro){
       }
       if(screen==='play' && t-first>=intro*1000/120){
         while(at<inputs.length && inputs[at].tick-intro<=tick+.72){
-          const next=inputs[at++].keys
-          for(const k of held)if(!next.includes(k))key('keyup',k)
-          for(const k of next)if(!held.includes(k))key('keydown',k)
-          held=next
+          stepUntil=0
+          press(inputs[at++].keys,clock)
+        }
+        // The gap moves before the clock starts. On a late entry the
+        // planned stop can leave us behind the takeoff strip. Follow the
+        // same hint a player sees and take one short step with W.
+        if(stepUntil&&tick>=stepUntil){
+          press([],clock,'stop on the strip')
+          stepUntil=0
+        }
+        if(!held.length&&obstacle==='Turning Wheel'&&id('hint').textContent.includes('Step up to the gold strip')){
+          press(['w'],clock,'step up to the strip')
+          stepUntil=tick+17
         }
       }
     }
@@ -59,7 +75,7 @@ function measure(inputs,codes,intro){
 const {url,server}=await host(root)
 const serve=server.listeners('request')[0]
 server.removeListener('request',serve)
-const parent='.work/iphone'
+const parent=process.env.BENCH_DIR||'.work/iphone'
 mkdirSync(parent,{recursive:true})
 const addr=new URL('/benchmark',url).href
 writeFileSync(parent+'/probe-url',addr)

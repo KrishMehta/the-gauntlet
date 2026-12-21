@@ -156,6 +156,8 @@ def atlas():
             rough+=image*(-.13+thread*.04)
             metal+=image*.52
             lighten(-edge*.13)
+        from leather import finish
+        albedo,relief,rough,metal=finish(key,x,y,albedo,relief,rough,metal,noise)
         dy,dx=np.gradient(relief)
         normal=np.stack([-dx,dy,np.ones_like(x)],axis=-1)
         normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
@@ -168,60 +170,14 @@ def atlas():
     pack(Image.fromarray(orm),'hide-r',76)
 
 def hair():
-    rng=np.random.default_rng(2340001)
-    size=512,1024
-    y,x=np.mgrid[:512,:1024].astype('f')
-    y/=511
-    diffuse=np.zeros((*size,4),dtype='f')
-    normal=np.zeros((*size,3),dtype='f')
-    # The groom uses four UV islands. Broad locks have a continuous
-    # backing, edge ribbons separate into groups of fibres and flyaways
-    # use sparse individual strands that go soft in the lower mip levels.
-    for section,(left,w) in enumerate(((0,384),(384,192),(576,192))):
-        sl=np.s_[:,left:left+w]
-        u=x[sl]-left
-        v=y[sl]
-        warp=noise(rng,u.shape,(37,11))*.71+(1+section)*np.sin(v*TAU+u*.037)
-        q=u+warp
-        r=rng.uniform(.38,.98,w)
-        value=np.interp(q,np.arange(w),r)+noise(rng,u.shape,(3.,1.))*.018
-        lines=np.cos(q*2.84+v*3.1)*.083+np.cos(q*.52)*.057
-        flow=np.sin(v*TAU*.48)
-        light=(.88+.13*flow)*value+lines
-        opacity=np.ones_like(light)
-        if section:
-            strands=rng.uniform(0.,1.,w)
-            tip=np.interp(q,np.arange(w),rng.uniform(.59,1.,w))
-            edge=ease(95,55,abs(u-96.)+warp)
-            opacity=ease(1.,.76,v/tip)*edge
-            density=np.interp(q,np.arange(w),strands)
-            if section==1:opacity*=ease(.063,.47,density)
-            else:
-                opacity*=ease(.38,.79,density)
-                light*=1.082
-        diffuse[sl]=np.stack([light,light,light,opacity],axis=2)
-        slope=np.gradient(value+lines,axis=1)*1.32
-        normal[sl]=np.stack([.5-slope*.5,np.full_like(u,.5),.5+.5*np.sqrt(np.maximum(0.,1.-slope**2))],axis=2)
-    # Coils on a short crop need a tighter curl than the edge ribbons.
-    shape=512,256
-    v,u=np.mgrid[:512,:256].astype('f')
-    a=noise(rng,shape,(7,3))
-    q=u+1.6*a
-    d=v+2.*noise(rng,shape,(7,3))
-    coils=.52*np.sin(q*2.21+d*1.55)+.44*np.cos(q*1.93-d*1.32)
-    lump=.44*noise(rng,shape,(2.7,1.45))+.32*a+.58*coils
-    light=.67+.21*lump
-    diffuse[:,768:]=np.stack([light,light,light,np.ones(shape)],axis=-1)
-    dy,dx=np.gradient(lump)
-    n=np.stack([-.42*dx,-.42*dy,np.ones(shape)],axis=2)
-    normal[:,768:]=.5+.5*n/np.linalg.norm(n,axis=2)[...,None]
-    pack(Image.fromarray(field(diffuse)),'groom',80)
-    pack(Image.fromarray(field(normal)),'groom-n',77)
+    from fibres import bake
+    bake()
 
 def skin():
     from complexion import SKINS,complexion,brow
+    from chart import bake
     for i in range(len(SKINS)):
-        pack(complexion(i),f'face-{i}',90)
+        bake(i,complexion(i))
     for name in ['eyebrow001','eyebrow005']:
         # The CC0 source PNG shares the runtime map's stem. Keep the baked
         # intermediate separate so repeat builds always read the same file.
@@ -250,10 +206,10 @@ def irises():
     sclera=np.array([.824,.793,.746])*(.93+.09*shade+.026*wave)[...,None]
     # Each pair has a distinctive outer iris and an inner ring of pigment.
     colours=[
-        ('6d7747','99682d'), ('4b3023','67442a'), ('542e1e','7f4b2c'),
-        ('72643e','987437'), ('7797ac','617776'), ('543b27','815435'),
+        ('707556','936636'), ('4b3023','67442a'), ('542e1e','7f4b2c'),
+        ('72643e','987437'), ('7a94a5','5f7278'), ('543b27','815435'),
         ('708057','8e7944'), ('744124','985728'), ('41281f','6f4325'),
-        ('6d744c','936531'), ('5c80a4','597787')
+        ('6d744c','936531'), ('708ca2','566c7b')
     ]
     for i,(outer,centre) in enumerate(colours):
         color=np.array(list(bytes.fromhex(outer)))/255.

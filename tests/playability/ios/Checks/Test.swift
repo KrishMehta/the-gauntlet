@@ -28,9 +28,18 @@ final class Climb: XCTestCase {
         }
         // On a new simulator Safari can show its own first-use tip over
         // the bottom right of the page, covering the rider selector.
-        if safari.staticTexts["View Bookmarks, Share Menu and Open Tabs"].exists {
+        let tip = safari.staticTexts["View Bookmarks, Share Menu and Open Tabs"]
+        if tip.exists {
             let dismiss = safari.buttons["xmark.circle.fill"].firstMatch
             if dismiss.exists { dismiss.tap() }
+            // Rotation can leave Safari's accessibility hit point stale.
+            // Only retry while the tip itself is still covering the rider.
+            if !tip.waitForNonExistence(timeout: 2) {
+                let close = safari.windows.firstMatch.coordinate(
+                    withNormalizedOffset: CGVector(dx: 0.886, dy: 0.497))
+                close.tap()
+                XCTAssertTrue(tip.waitForNonExistence(timeout: 3), "Safari first-use tip")
+            }
         }
         sleep(1)
         record("menu")
@@ -83,6 +92,15 @@ final class Climb: XCTestCase {
         XCTAssertTrue(button("View portrait").waitForExistence(timeout:6))
         sleep(1)
         record("model")
+        let head = web.coordinate(withNormalizedOffset: CGVector(dx: 0.76, dy: 0.44))
+        head.tap()
+        sleep(1)
+        record("close")
+        head.press(forDuration: 0.10, thenDragTo: head.withOffset(CGVector(dx: -88, dy: 0)),
+                   withVelocity: .slow, thenHoldForDuration: 0.1)
+        sleep(1)
+        record("turned")
+        XCTAssertTrue(button("View portrait").exists)
         tapButton("Select rider")
         XCTAssertTrue(button("Change rider").waitForExistence(timeout:6))
         XCTAssertTrue(button("Imogen Cardulo").exists)

@@ -22,6 +22,22 @@ export class ContactShadow{
    }
    scene.add(this.group)
  }
+ // While waiting on the plaza, both boots stay planted in the rest
+ // stance. Keep the occlusion underneath the soles as the rider turns.
+ stand(actor:T.Group){
+   this.group.visible=actor.visible
+   if(!actor.visible)return
+   const a=actor.rotation.y, c=Math.cos(a),s=Math.sin(a)
+   for(const [i,m] of this.patches.entries()){
+     const sign=i===0?0:i===1?1:-1
+     const x=sign*.124,z=sign*.046-.061
+     m.visible=true
+     m.position.set(actor.position.x+c*x+s*z,actor.position.y,actor.position.z+c*z-s*x)
+     m.rotation.set(-Math.PI/2,0,a-sign*.127,'ZXY')
+     m.material.opacity=i?.94:.52
+     m.scale.set(i?.265:.86,i?.53:.69,1)
+   }
+ }
  follow(actor:T.Group,time:number){
    this.group.visible=actor.visible
    if(!actor.visible)return

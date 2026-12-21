@@ -1,6 +1,6 @@
 # Mobile Safari on the iOS Simulator
 
-The native XCTest script opens the public game, rotates Safari into landscape, checks all eleven riders and Liam’s locked tribute, previews Imogen in 3D, selects her, taps Begin, toggles Sprint, drives the touch stick, pauses at Granite Pillars, opens Settings, retries and jumps. Xcode saves screenshots as test attachments. This is a user interface test for a disposable simulated iPhone. Use a fresh simulator to avoid touching an existing device's browsing data.
+The native XCTest script opens the public game, rotates Safari into landscape, checks all eleven riders and Liam’s locked tribute, previews, zooms and turns Imogen in 3D, selects her, taps Begin, toggles Sprint, drives the touch stick, pauses at Granite Pillars, opens Settings, retries and jumps. Xcode saves screenshots as test attachments. This is a user interface test for a disposable simulated iPhone. Use a fresh simulator to avoid touching an existing device's browsing data.
 
 The release was checked with Xcode 27.3, XcodeGen 2.45.4 and an iPhone 17 Pro simulator running iOS 26.5. Use a configured Xcode installation with that runtime already available. On a Mac with a pending Xcode update, invoking `simctl` can run Apple's first-launch component setup.
 
@@ -26,7 +26,7 @@ For a second check with a tab bar, open a second test page in this same disposab
 
 In a separate terminal, from the project root, run `SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs` against a website build. In the scratch copy of `project.yml`, replace the URL with the loopback address printed by this command. Regenerate the Xcode project and repeat the test using a new result bundle. Use `SITE` pointing at the root of a build with `fourth-wing.html` and `assets/fourth-wing`.
 
-The local benchmark route adds a test driver to the HTML in memory. XCUITest taps Presentation Day, then the driver reads the visible timer and sends keyboard events through the full run. It reports animation frame intervals, obstacles and finish state to the loopback server. It does not set the game state or modify the application modules. Results go to `.work/iphone/benchmark.json`. Measurements reflect the simulator's host GPU.
+The local benchmark route adds a test driver to the HTML in memory. XCUITest taps Presentation Day, then the driver reads the visible timer and sends keyboard events through the full run. If the wheel prompt says to step up to the gold strip, it moves closer before jumping. It reports animation frame intervals, obstacles and finish state to the loopback server. It does not set the game state or modify the application modules. Results go to `.work/iphone/benchmark.json` by default. Set `BENCH_DIR` to store results in a separate test directory. Measurements reflect the simulator's host GPU.
 
 When done, remove only the temporary device that was created above.
 

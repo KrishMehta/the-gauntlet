@@ -26,7 +26,7 @@ function inspect(name, cut) {
   const doc = JSON.parse(bytes.subarray(20,end).toString())
   assert.equal(bytes.readUInt32LE(end+4),0x004e4942,name)
   if(name.startsWith('uniform-')){
-    assert.deepEqual(new Set(doc.meshes.map(mesh=>mesh.name)), new Set(['Uniform','StowedGrip','HeldBlade',
+    assert.deepEqual(new Set(doc.meshes.map(mesh=>mesh.name)), new Set(['Uniform','StowedGrip','HeldBlade',...(cut==='m'?['Carving']:[]),
       ...presets.flatMap(({body},i)=>body===cut?['Kit'+i]:[])]),name+' equipment')
   }else{
     const slot=Number(/^head-(\d+)/.exec(name)[1])
@@ -84,7 +84,22 @@ function inspect(name, cut) {
       const length = Math.hypot(normals[i],normals[i+1],normals[i+2])
       if(Math.abs(length-127)>1.01)assert.fail(part+' normal at '+i/4)
     }
+    if(mesh.name==='Eyes'){
+      const names=mesh.extras.targetNames
+      assert.deepEqual(new Set(names),new Set(['Glance','Look','Portrait']),part+' gaze controls')
+      const glance=prim.targets[names.indexOf('Portrait')]
+      assert.ok(new Float32Array(raw[glance.POSITION]).some(d=>Math.abs(d)>.00012),part+' independent iris position')
+    }
     for(const target of prim.targets||[]){
+      if(mesh.name==='Eyes'||mesh.name==='Face'){
+        const n=doc.accessors[target.NORMAL]
+        assert.ok(n.normalized&&n.componentType===5120&&n.count===count,part+' morph normals')
+        const tilt=new Int8Array(raw[target.NORMAL])
+        for(let i=0;i<count*4;i+=4){
+          const len=Math.hypot(normals[i]+tilt[i],normals[i+1]+tilt[i+1],normals[i+2]+tilt[i+2])
+          if(!Number.isFinite(len)||len<12)assert.fail(part+' degenerate morph normal at '+i/4)
+        }
+      }
       const delta = new Float32Array(raw[target.POSITION])
       assert.equal(delta.length,coords.length,part+' morph count')
       assert.ok(delta.every(Number.isFinite),part+' morph values')

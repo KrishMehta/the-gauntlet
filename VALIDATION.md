@@ -1,53 +1,58 @@
-# The Gauntlet | Eleven riders and the summit reward
+# The Gauntlet | Portrait refinement
 
-21 December 2026 · [Play on the public site](https://krishvmehta.com/fourth-wing) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
+21 December 2026 · [Public game](https://krishvmehta.com/fourth-wing) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
 
-## Rider selection and unlock
+Choose **Change rider**, open **View in 3D** and click or tap the model to zoom. Drag to turn. The opening close-up uses each reference's perspective. The course and viewer use the same heads. See [Riders](RIDER.md) for the modelling steps, limitations, assets and rebuild instructions.
 
-The ten available riders keep their order from the supplied references, with Liam moved to slot 11. All eleven portraits come from the supplied images. The 3D models are interpretations made for the shared climbing rig. See [the workshop](RIDER.md) for the head, hair, gear and texture sources.
+## Visual checks
 
-* [Browser tests](tests/playability/roster.mjs) started on an empty profile, selected the ten starting models and checked the locked portrait, caption and unavailable selection. Finishing from the last practice checkpoint left Liam locked after a reload. Finishing a full Time Trial in 50.83 s awarded Liam. The results shortcut opened his preview, allowed a return to the score, and saved him when selected. Reloading kept the choice. A subsequent Presentation Day run with Liam reached the top by the side rope and dagger in 82.24 s, including a 30 s rescue penalty.
-* [Save tests](tests/progress.test.ts) cover all three modes, corrupt records, storage failure and earlier valid scores. The [upgrade check](tests/playability/upgrade.mjs) switched builds while a six-rider game was running. The tab could load a previously unseen model, finish a full Practice run, reload into the new game and use Liam. The five splits and saved selection index survived.
-* [Menu checks](tests/playability/menu.mjs) covered keys, mouse, virtual controller and touch across Chrome, WebKit and Firefox. The roster flow also passed in Microsoft Edge. The [layout checks](tests/playability/viewports.mjs) covered 27 browser and viewport combinations. [Network failure tests](tests/playability/interruptions.mjs) exercised a delayed choice, failed portrait and model downloads, cancellation, retry and thumbnail fallback.
-* [Native Safari](tests/playability/ios/README.md) ran on an iPhone 17 Pro simulator with iOS 26.5 against the public rider release. XCTest confirmed the eleven slots, Liam's locked tribute, Imogen's 3D view and selection, touch controls, sprint, jump, pause and retry. No physical phone or gamepad was available. The simulator establishes behavior and layout. Its timing cannot establish device performance.
+We compared all eleven in-game close-ups to the supplied portraits. A second set of checks covered side views, profiles, the back of each collar, cropped and folded sleeves, wrist poses and the fit of the belt and boots. At both detail levels, the 46-joint rigs passed the [browser tests](tests/rider/verify.mjs) for motion, equipment changes, eye direction, limb contact, costume transitions and resource reuse. All 74 assets, with 1,030,333 weighted vertices in total, and the camera table rebuilt byte for byte.
 
-## Models and gameplay
+As a diagnostic, the [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker) ran locally on all eleven references and browser frames. After aligning each pair with a 2D translation, uniform scale and rotation, we averaged the distance between 468 corresponding points, in units of the reference distance between the outer eye corners. Each rider had equal weight.
 
-| Check | Result |
-| --- | --- |
-| Builds | Standalone and website builds passed TypeScript checks. All 49 simulation and integration tests, 9 art checks and 8 website tests passed. |
-| Art | 74 rider files and 593,849 weighted vertices checked. The offline model and texture pipeline reproduced the baked rider files byte for byte. |
-| Rig and animation | [Model checks](tests/rider/verify.mjs) passed for eleven full and eleven reduced models. Checked gestures, changes of expression, idle clearance, costume swaps, ghost rendering and contact across both rigs. Cycling through models returned to 42 geometries and 26 active textures. |
-| First spinning post | Different incoming strides exposed a trailing boot snapping onto the first roller. The rider now prepares the step on the approach. 320 repeated sprints passed with two body rigs, 80 entries each at 30 and 60 fps. |
-| Routes | [Controller and touch trials](QA-INPUT.md) completed five ascents on the standard route and the side rope and dagger route. Verified nine practice starts, five split times, scores, penalties and recovery. |
+| Frame set | Mean distance as a fraction of eye span |
+| --- | ---: |
+| Previous release | 5.68% |
+| Previous heads with the camera and pose refit | 2.44% |
+| New release on the live game | 1.45% |
 
-The scheduled tests send player controls at fixed frame intervals. The simulation determines the outcome. No test teleports the player along the course. The real-time test uses the browser's own clock, keyboard events and the visible timer. Test harnesses stay outside the website.
+This measures the match in projected feature placement. The same images guided the fitting. These numbers cannot measure photorealism or the accuracy of unseen profiles. The previous mesh viewed from the revised camera accounts for part of the improvement. The [technical notes](RIDER.md) describe how the visible and inferred surfaces differ.
 
-## Timing on the Mac
+## Functional checks
 
-The real-time runs on both public rider builds used Chrome 159, Metal and an Apple M5 Pro at 1920 × 1080 on Ultra. Violet finished Presentation Day in 53.008 s with no falls or penalties. Play averaged 60.00 fps over 3,180 frames, with a median interval of 16.7 ms and a 99th percentile of 16.8 ms. The recording from the final release captured 6,668 compositor frames at 59.94 fps, with stereo sound from the game. The measured clock drift over the 111.2 s recording was 10.2 ms. The video exporter used the frame timestamps to align the images to the captured audio.
+- Both builds and the 49 simulation and integration tests, nine asset checks and eight unrelated website tests passed. The [course checks](tests/playability/summit.mjs) drove the standard and alternate routes with virtual controller and touch input, including rope rescue, the dagger, ascent splits, the 30-second penalty and nine Practice starts.
+- [Roster checks](tests/playability/roster.mjs) passed on Chrome, Firefox, WebKit and Microsoft Edge. The live game also passed on Chrome with a new local save. The tests selected the ten starting riders, checked Liam's locked line and inactive selection, verified that using only the final checkpoint did not unlock him, finished a Time Trial, then selected Liam and completed Presentation Day. [Upgrade checks](tests/playability/upgrade.mjs) from each of the three prior packed versions preserved the saved results and unlock.
+- [Input checks](tests/playability/inputs.mjs) with `QA_PART=menu` passed in all nine combinations of keyboard, emulated controller and touch with Chrome, Firefox and WebKit. [Session](tests/playability/session.mjs), [network interruption](tests/playability/interruptions.mjs) and repeat-visit checks passed. The interruption suite deliberately produces errors and checks recovery. Firefox logged nonfatal shader, depth-filter and texture allocation warnings.
+- On a new iPhone 17 Pro simulator running iOS 26.5, Safari's first-use tip initially covered Change rider. The updated [XCTest](tests/playability/ios/Checks/Test.swift) confirms dismissal before continuing. Native Safari on the public URL then passed the roster, locked tribute, 3D selection, initial climb, pause, settings, checkpoint restart and jump checks. Saved screenshots show the zoom and side turn on Imogen.
+- The full-speed keyboard run below used the real browser clock and real key events. The repeatable roster and route suites used scheduled inputs on a controlled clock. All movement came from the game simulation. No test needed a position override to reach the summit.
 
-The [graphics profiler](tests/playability/frame-cost.mjs) measured the revised stride build across 32 points in each run on the same Mac. These are GPU timer query durations for the sampled rendering work. They exclude the rest of the browser frame.
+## Performance
+
+[Real-time Presentation Day](tests/playability/realtime.mjs) on the production URL finished in **53.008 s** with zero falls, rescues or penalties. Chrome 159 used Metal on an Apple M5 Pro at 1920 × 1080 on Ultra. The browser reported 60.00 fps across 3,180 climbing frames and 631 frames of the summit sequence. The 95th percentile play frame interval was 16.8 ms. The recorded game and audio were captured together.
+
+The [graphics profiler](tests/playability/frame-cost.mjs) sampled 32 positions during each local production run on the same machine. These GPU times measure rendering work. Display refresh limits the observed frame rate.
 
 | Quality | Resolution | Median GPU | 95th percentile | Peak sample |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 844 × 390 | 0.71 ms | 1.01 ms | 3.55 ms |
-| Medium | 1280 × 720 | 1.22 ms | 1.51 ms | 3.61 ms |
-| High | 1600 × 900 | 3.34 ms | 3.90 ms | 7.72 ms |
-| Ultra | 1920 × 1080 | 4.75 ms | 5.89 ms | 7.81 ms |
+| Low | 844 × 390 | 1.50 ms | 2.22 ms | 5.90 ms |
+| Medium | 1280 × 720 | 1.76 ms | 2.49 ms | 7.60 ms |
+| High | 1600 × 900 | 3.86 ms | 5.36 ms | 6.32 ms |
+| Ultra | 1920 × 1080 | 5.55 ms | 7.05 ms | 8.55 ms |
 
-## Loading and website checks
+In the [local iOS frame test](tests/playability/ios/benchmark.mjs), Safari on the same simulated iPhone completed Presentation Day in 53.00 s. During play it recorded 3,170 frames at 59.83 fps (95th percentile interval 17 ms) and during the final sequence it recorded 631 at 60.00 fps. A first attempt stopped short of the wheel exit. The revised test followed the visible prompt to advance to the gold strip before jumping. No physics or course changes were made. These simulator results reflect the Mac's GPU. Physical phones and hardware game controllers were not tested in this pass.
 
-The eleven WebP portraits and their thumbnails total about 2.34 MB. They load on demand in the rider menu. The [controlled comparison](tests/playability/delivery.mjs) between the prior game and the initial eleven-rider release used the same 20 Mbps link and 120 ms latency.
+The [loading comparison](tests/playability/delivery.mjs) used empty Chrome profiles with 20 Mbps download and 120 ms latency against both website builds. The first baseline measurement was discarded when Chrome reported a network change. The rerun passed. Times below are individual measurements and will vary.
 
-| Cold menu | Requests | Before | Riders | Earlier time | Rider time |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Desktop | 22 | 19.11 MB | 19.60 MB | 10.12 s | 10.17 s |
-| Compact | 19 | 11.30 MB | 11.80 MB | 6.79 s | 6.89 s |
+| Cold menu | Prior build | Updated | Prior time | Updated time |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 19.60 MB | 20.74 MB | 10.10 s | 10.55 s |
+| Compact | 11.80 MB | 12.69 MB | 6.85 s | 6.97 s |
 
-The [public cache check](tests/playability/revisit.mjs) on the final build reached the menu in 6.09 s, then in 2.67 s and 2.68 s on repeat and reload. Both repeat visits reused every versioned resource without transferring its contents. Other first visits took up to 21.42 s. A cold visit still depends substantially on the connection and device.
+The [live cache check](tests/playability/revisit.mjs) reached the title in 8.04 s, then 2.75 s on a repeat visit and 2.82 s after refresh. Both repeats reused all versioned assets. Other first-load samples varied from 5.69 s to 19.17 s. Large first downloads remain a constraint on slow connections.
 
-The final Vercel deployment serves the direct address without a redirect. Compared with the pre-update snapshot, only the game changed in 45 route checks. All 39 other public files matched their SHA-256 digests. Home page captures with a fixed clock and the 38 links matched on desktop and phone. No game reference appeared on those pages or in the sitemap. The page has robots and Googlebot meta directives and the game responses carry `X-Robots-Tag: noindex, nofollow, noarchive`. The 85 verified responses include 15 versioned files for open tabs from the preceding builds. The scoped release procedure is in [deploy/README.md](deploy/README.md).
+## Production isolation
+
+Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only `/fourth-wing` changed compared with `62e3e92`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
 
 ## Repeat the checks
 
@@ -59,6 +64,7 @@ npm run test:assets
 npm run build
 node tests/rider/verify.mjs
 npm run test:roster
+QA_PART=menu npm run test:inputs
 npm run test:course
 node tests/sound/play.mjs chrome webkit firefox chrome-touch webkit-touch chrome-compact
 node tests/sound/live.mjs dist
@@ -87,6 +93,61 @@ node tools/film.mjs summit short .work/film
 node tools/film.mjs summit share .work/film
 node tools/film.mjs summit full .work/film
 ```
+
+<details>
+<summary>Historical checks for the original eleven-rider release</summary>
+
+
+21 December 2026 · [Play on the public site](https://krishvmehta.com/fourth-wing) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
+
+### Rider selection and unlock
+
+The ten available riders keep their order from the supplied references, with Liam moved to slot 11. All eleven portraits come from the supplied images. The 3D models are interpretations made for the shared climbing rig. See [the workshop](RIDER.md) for the head, hair, gear and texture sources.
+
+* [Browser tests](tests/playability/roster.mjs) started on an empty profile, selected the ten starting models and checked the locked portrait, caption and unavailable selection. Finishing from the last practice checkpoint left Liam locked after a reload. Finishing a full Time Trial in 50.83 s awarded Liam. The results shortcut opened his preview, allowed a return to the score, and saved him when selected. Reloading kept the choice. A subsequent Presentation Day run with Liam reached the top by the side rope and dagger in 82.24 s, including a 30 s rescue penalty.
+* [Save tests](tests/progress.test.ts) cover all three modes, corrupt records, storage failure and earlier valid scores. The [upgrade check](tests/playability/upgrade.mjs) switched builds while a six-rider game was running. The tab could load a previously unseen model, finish a full Practice run, reload into the new game and use Liam. The five splits and saved selection index survived.
+* [Menu checks](tests/playability/menu.mjs) covered keys, mouse, virtual controller and touch across Chrome, WebKit and Firefox. The roster flow also passed in Microsoft Edge. The [layout checks](tests/playability/viewports.mjs) covered 27 browser and viewport combinations. [Network failure tests](tests/playability/interruptions.mjs) exercised a delayed choice, failed portrait and model downloads, cancellation, retry and thumbnail fallback.
+* [Native Safari](tests/playability/ios/README.md) ran on an iPhone 17 Pro simulator with iOS 26.5 against the public rider release. XCTest confirmed the eleven slots, Liam's locked tribute, Imogen's 3D view and selection, touch controls, sprint, jump, pause and retry. No physical phone or gamepad was available. The simulator establishes behavior and layout. Its timing cannot establish device performance.
+
+### Models and gameplay
+
+| Check | Result |
+| --- | --- |
+| Builds | Standalone and website builds passed TypeScript checks. All 49 simulation and integration tests, 9 art checks and 8 website tests passed. |
+| Art | 74 rider files and 593,849 weighted vertices checked. The offline model and texture pipeline reproduced the baked rider files byte for byte. |
+| Rig and animation | [Model checks](tests/rider/verify.mjs) passed for eleven full and eleven reduced models. Checked gestures, changes of expression, idle clearance, costume swaps, ghost rendering and contact across both rigs. Cycling through models returned to 42 geometries and 26 active textures. |
+| First spinning post | Different incoming strides exposed a trailing boot snapping onto the first roller. The rider now prepares the step on the approach. 320 repeated sprints passed with two body rigs, 80 entries each at 30 and 60 fps. |
+| Routes | [Controller and touch trials](QA-INPUT.md) completed five ascents on the standard route and the side rope and dagger route. Verified nine practice starts, five split times, scores, penalties and recovery. |
+
+The scheduled tests send player controls at fixed frame intervals. The simulation determines the outcome. No test teleports the player along the course. The real-time test uses the browser's own clock, keyboard events and the visible timer. Test harnesses stay outside the website.
+
+### Timing on the Mac
+
+The real-time runs on both public rider builds used Chrome 159, Metal and an Apple M5 Pro at 1920 × 1080 on Ultra. Violet finished Presentation Day in 53.008 s with no falls or penalties. Play averaged 60.00 fps over 3,180 frames, with a median interval of 16.7 ms and a 99th percentile of 16.8 ms. The recording from the final release captured 6,668 compositor frames at 59.94 fps, with stereo sound from the game. The measured clock drift over the 111.2 s recording was 10.2 ms. The video exporter used the frame timestamps to align the images to the captured audio.
+
+The [graphics profiler](tests/playability/frame-cost.mjs) measured the revised stride build across 32 points in each run on the same Mac. These are GPU timer query durations for the sampled rendering work. They exclude the rest of the browser frame.
+
+| Quality | Resolution | Median GPU | 95th percentile | Peak sample |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 844 × 390 | 0.71 ms | 1.01 ms | 3.55 ms |
+| Medium | 1280 × 720 | 1.22 ms | 1.51 ms | 3.61 ms |
+| High | 1600 × 900 | 3.34 ms | 3.90 ms | 7.72 ms |
+| Ultra | 1920 × 1080 | 4.75 ms | 5.89 ms | 7.81 ms |
+
+### Loading and website checks
+
+The eleven WebP portraits and their thumbnails total about 2.34 MB. They load on demand in the rider menu. The [controlled comparison](tests/playability/delivery.mjs) between the prior game and the initial eleven-rider release used the same 20 Mbps link and 120 ms latency.
+
+| Cold menu | Requests | Before | Riders | Earlier time | Rider time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop | 22 | 19.11 MB | 19.60 MB | 10.12 s | 10.17 s |
+| Compact | 19 | 11.30 MB | 11.80 MB | 6.79 s | 6.89 s |
+
+The [public cache check](tests/playability/revisit.mjs) on the final build reached the menu in 6.09 s, then in 2.67 s and 2.68 s on repeat and reload. Both repeat visits reused every versioned resource without transferring its contents. Other first visits took up to 21.42 s. A cold visit still depends substantially on the connection and device.
+
+The final Vercel deployment serves the direct address without a redirect. Compared with the pre-update snapshot, only the game changed in 45 route checks. All 39 other public files matched their SHA-256 digests. Home page captures with a fixed clock and the 38 links matched on desktop and phone. No game reference appeared on those pages or in the sitemap. The page has robots and Googlebot meta directives and the game responses carry `X-Robots-Tag: noindex, nofollow, noarchive`. The 85 verified responses include 15 versioned files for open tabs from the preceding builds. The scoped release procedure is in [deploy/README.md](deploy/README.md).
+
+</details>
 
 <details>
 <summary>Historical checks for the earlier six-rider release</summary>

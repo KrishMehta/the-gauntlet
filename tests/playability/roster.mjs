@@ -77,6 +77,8 @@ async function equip(i,photos){
     await capture(tag(i)+'-model')
     await page.mouse.click(x,y)
     await capture(tag(i)+'-close',720)
+    // A second still avoids losing an otherwise useful reference to a blink.
+    if(process.env.BURST)await capture(tag(i)+'-alternate',415)
     await page.mouse.click(x,y)
     await wait(595)
     await page.mouse.down()

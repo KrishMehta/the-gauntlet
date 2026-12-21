@@ -3,6 +3,7 @@ import {cliffX} from './cliff'
 import {damp, clamp, ease, wrap, PI, lane, WHEEL, groundAt, face, type Point} from '../sim/course'
 import type {Run} from '../sim/game'
 import { V } from './kit'
+import { portraitFrames } from '../rider/portrait'
 
 interface CameraPrefs {sensitivity:number;reducedMotion:boolean;invertY:boolean}
 const temp=V(),target=V(),pivot=V(),move=V()
@@ -49,6 +50,7 @@ export class Lens {
   }
   track(run:Run,dt:number,pref:CameraPrefs,snap=false){
     const camera=this.camera,p=run.p,s=run.s
+    if(camera.view?.enabled)camera.clearViewOffset()
     const step=run.floor?.deck.form==='stairs'
     const airborne=run.state==='air'
     const blade=run.state==='dagger',brace=run.state==='brace'
@@ -125,21 +127,34 @@ export class Lens {
     if(Math.abs(next-camera.fov)>.002){camera.fov=next;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld()
   }
-  title(t:number,center:Point,select=false,zoom=0){
+  portrait(head:T.Object3D,index:number,zoom:number){
+    const camera=this.camera,aspect=camera.aspect
+    const tall=aspect<=1
+    const [,,,x,y,z]=portraitFrames[index]
+    const dist=T.MathUtils.lerp(3.95,-z,zoom)
+    const wide=tall?4.01:2.27, close=tall?.86:.5035
+    const height=wide*Math.pow(close/wide,zoom)*Math.max(1,(tall?.46:1.21)/aspect)
+    const shiftX=tall?.5:Math.min(.758,.72+.022*zoom)
+    const shiftY=tall?.075+.149*zoom:.126+.265*zoom
+    // Move the lens parallel to the subject. Aiming a wide lens diagonally
+    // past the face would elongate the features at the side of the frame.
+    camera.rotation.set(0,-.39,0,'YXZ')
+    const dx=x*zoom,dy=T.MathUtils.lerp(.455,y,zoom)
+    target.set(dx,dy,-dist).applyQuaternion(camera.quaternion)
+    head.getWorldPosition(camera.position).sub(target)
+    camera.fov=2*Math.atan(.5*height/dist)*180/Math.PI
+    camera.setViewOffset(aspect,1,(.5-shiftX)*aspect+dx/height,.5-shiftY-dy/height,aspect,1)
+    camera.updateMatrixWorld()
+  }
+  title(t:number,center:Point){
     const camera=this.camera,aspect=camera.aspect,u=.5+.5*Math.sin(t*.115)
+    if(camera.view?.enabled)camera.clearViewOffset()
     const width=clamp(aspect/1.45,.48,1.23)
-    const a=select?.39:.746+u*.147
-    // Tall screens put the controls below the portrait. Keep the head and
-    // shoulders high and centred when the player switches to the 3D view.
-    const tall=select&&aspect<=1
-    const scale=1-.603*zoom
-    const lateral=tall?0:(select?.28:.5)*width*scale
-    const dist=tall?2.58-1.41*zoom:(select?2.19*scale:3.37+u*.21)*Math.max(1,1.05/aspect)
-    const eye=select?1.437+.179*zoom:1.577
-    const focus=tall?.815+.506*zoom:select?1.166+.317*zoom:1.18
-    camera.position.set(center.x-Math.sin(a)*dist,center.y+eye+.028*Math.sin(t*.146)*scale,center.z+Math.cos(a)*dist)
-    target.set(center.x-lateral*1.71,center.y+focus,center.z-lateral*1.24)
-    camera.lookAt(target);camera.fov=(select?45.5:48)+clamp(1-aspect)*12
+    const a=.746+u*.147,lateral=.5*width
+    const dist=(3.37+u*.21)*Math.max(1,1.05/aspect)
+    camera.position.set(center.x-Math.sin(a)*dist,center.y+1.577+.028*Math.sin(t*.146),center.z+Math.cos(a)*dist)
+    target.set(center.x-lateral*1.71,center.y+1.18,center.z-lateral*1.24)
+    camera.lookAt(target);camera.fov=48+clamp(1-aspect)*12
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
   }
 }

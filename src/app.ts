@@ -17,7 +17,9 @@ import { Journal, Echo, type Settings, clock, modeNames } from './progress'
 import { Interface, $, type Screen } from './ui'
 import { Controls } from './input'
 import { Hud } from './hud'
-const menuPos={x:2.47,y:-.017,z:-1.86}
+// Top of the cobbles in stoneGallery plus the 1 mm sole offset.
+const plazaY=-.026
+const menuPos={x:2.47,y:plazaY,z:-1.86}
 const wheelPos={x:0,y:WHEEL.y,z:-WHEEL.s}
 const cadetOrder=[1,2,6,3,4]
 const cadetPos=[
@@ -155,7 +157,7 @@ export class Game{
        if(token!==this.cadetToken){c.dispose();return}
        this.cadets[i]?.dispose()
        const [x,z,yaw]=cadetPos[i]
-       c.group.position.set(x,0,z);c.group.rotation.y=yaw
+       c.group.position.set(x,plazaY,z);c.group.rotation.y=yaw
        this.stage.scene.add(c.group)
        c.update(.01,{state:'idle',phase:i})
        this.cadets[i]=c
@@ -308,14 +310,15 @@ export class Game{
    const r=this.run,cam=this.lens.camera,g=this.rider.group
    let p:Point
    const selector=this.ui.screen==='riders'
-   this.stage.portrait(selector)
+   this.stage.portrait(selector?this.riderIndex:-1)
    g.visible=!selector||(this.ui.roster.model&&this.ui.selection===this.riderIndex)
    if(this.menu){
      const zoom=selector?this.ui.roster.frame(dt,this.input.padLook.x,this.input.padLook.y,this.settings.reducedMotion):0
      g.position.copy(menuPos)
      g.rotation.y=selector?PI-.39+postures[this.riderIndex].turn+this.ui.roster.yaw:-.97+Math.sin(this.clock*.16)*.09
      this.rider.update(dt,{state:'idle',wind:.72,portrait:selector})
-     this.lens.title(this.settings.reducedMotion?2:this.clock,menuPos,selector,zoom)
+     if(selector)this.lens.portrait(g.getObjectByName('Head')!,this.riderIndex,zoom)
+     else this.lens.title(this.settings.reducedMotion?2:this.clock,menuPos)
      p=menuPos
    }else{
      g.position.copy(r.p)
@@ -337,11 +340,12 @@ export class Game{
      const c=this.cadets[i]
      if(!c)continue
      const see=c.group.name!==g.name&&c.group.position.distanceToSquared(cam.position)<(this.quality===0?118:580)&&(!this.menu||cam.position.z>c.group.position.z)
-     c.group.visible=see;this.others[i].follow(c.group,r.time)
+     c.group.visible=see;this.others[i].stand(c.group)
      if(see)c.update(dt,{state:'idle',wind:.59+.11*Math.sin(i+this.clock*1.44),phase:i+this.clock*1.9})
    }
    this.rigging.update(this.menu?this.clock:r.time,r.pendulums,cam,p)
-   this.footprint.follow(g,r.time)
+   if(this.menu)this.footprint.stand(g)
+   else this.footprint.follow(g,r.time)
    const {wheelPlane,heights:{shaftPlane,rampPlane}}=this.stage.course
    wheelPlane.constant=shaftPlane.constant=rampPlane.constant=200
    if(!this.menu&&r.state!=='won'){

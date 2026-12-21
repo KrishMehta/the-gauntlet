@@ -14,13 +14,13 @@ The ten starting riders appear in the supplied order. Liam moves to the eleventh
 | 8 | Bodhi Durran | Dark curls, a shoulder strap and a winged patch |
 | 9 | Xaden Riorson | Brow scar, neck markings and folded arms |
 | 10 | Garrick Tavis | Twin swords, weapon badges and tattooed forearms |
-| 11 | Liam Mairi | Blond curls, blue eyes and a carved dragon at his belt |
+| 11 | Liam Mairi | Blond curls, blue eyes and a carved dragon in his hand or on his belt |
 
 The [picker](src/rider/roster.ts) loads thumbnails on entry and each full-size portrait as it is viewed. The [stance data](src/rider/posture.ts) drives the model viewer. Character previews are temporary until confirmed. A locked rider can be inspected in the supplied portrait, with the line “It's been my honor” under his name. The 3D preview and selection are unavailable until the [journal](src/progress.ts) has a full-course best in any mode. A successful run that starts at a later Practice checkpoint counts as a finish only. Older full-course records carry forward. Clearing site data clears this progress.
 
 ## Runtime
 
-[The public API](src/rider/index.ts) loads one uniform and one 3D head in parallel. All references are relative to the game's Vite base URL under `rider/`. Geometry and materials are shared. Each instance owns its pose, skeleton and facial expressions.
+[The public API](src/rider/index.ts) loads one uniform and one 3D head in parallel. All references are relative to the game's Vite base URL under `rider/`. Base geometry and materials can be shared. Each player or ghost owns its pose, skeleton, facial expressions and tailored meshes. The same rig supports both the course and the rotatable character viewer.
 
 ```ts
 const rider = await createRider(0)
@@ -40,9 +40,18 @@ rider.update(dtInSeconds, pose)
 
 [Motion](src/rider/motion.ts) blends 18 states. Two-link limb solvers, wrist orientation, fingers, shoulder plates and independent boot pitch keep contact with the course. [Mantle guides](src/rider/mantle.ts) describe the legs relative to the moving reference frame of the ledge. [Moving floor support](src/rider/support.ts) fits the sole to the local tangent and interpolates a lifted foot across the post gap. On the approach to the seven posts the rider shortens or lengthens the stride before leaving flat timber so the leading boot meets the first roller smoothly. Hair and clothing use damped spring motion. Facial targets provide blinks, breathing, a smile and changes of gaze.
 
+## From one portrait to a moving rider
+
+The close-up matches the head turn, tilt, gaze and framing in each reference. Drag to inspect the sides and back. Those views, the legs and the back of each hairstyle had to be designed from the visible cues in one picture. The models have the same reach, stride and jump rules.
+
+- [Calibration](tools/rider/likeness.py) relates points in each reference to the mesh. [Features](tools/rider/features.py) shapes the nose, profile, eyelids and mouth. [Local subdivision](tools/rider/tessellate.py) rounds the contours and preserves seams and expression weights. The three open smiles have upper teeth and a neutral expression for play.
+- [Surface registration](tools/rider/chart.py) checks visibility in the original camera. The [material baker](tools/rider/dermis.mjs) retains local pigment detail, removes broad lighting gradients and excludes occluding hair, eyes, teeth and the background. It combines that information with the base skin on the ears, hidden cheek and neck. View-dependent light, reflections on the moving eyes, fine skin relief and lip highlights come from the [runtime materials](src/rider/surface.ts).
+- [Hair](tools/rider/hair.py) builds the plaits, curls, shaved sections, flyaways and broken edges around each skull. [Strand textures](tools/rider/fibres.py) share a [directional highlight and transmission shader](src/rider/hair.ts). The brows, lashes and facial hair have their own [groom](tools/rider/vellus.py).
+- [Individual measurements](src/rider/proportions.ts) tailor shoulder width and slope, torso, waist, hips, arms and legs in the bind pose. Seams and hardware move with the garment. Changes fade before the soles and palms. The folded arms use hand and forearm targets. Liam's [keepsake](src/rider/keepsake.ts) rebinds to his hand in the viewer and returns to his belt on the course.
+
 ## Art and attribution
 
-The rider names come from Rebecca Yarros's *Fourth Wing*. The eleven owner-supplied portraits appear in the selector and informed the modelling. These images are separate from the CC0 source data. The custom work includes facial proportions, leather panel and boot construction, layered arm protection, belts, clasps, climbing blades, uniform insignia, hair, iris textures, material maps, weighting, motion and animation controls. The models are built as clothing surfaces with fitted hands, heads and necks. The workshop bakes occlusion onto the mesh, quantizes vertex attributes and compresses the glTF streams.
+The rider names come from Rebecca Yarros's *Fourth Wing*. The eleven owner-supplied portraits appear in the selector and supply the reference geometry measurements and visible facial detail. The [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker) was used offline for measurements during fitting and evaluation. The checked-in control points and coefficients are sufficient for a rebuild. The application has no detector, camera permission or inference dependency. These images are separate from the CC0 source data. The custom work includes facial proportions, leather panel and boot construction, layered arm protection, belts, clasps, climbing blades, uniform insignia, hair, iris textures, material maps, weighting, motion and animation controls. The models are built as clothing surfaces with fitted hands, heads and necks. The workshop bakes occlusion onto the mesh, quantizes vertex attributes and compresses the glTF streams.
 
 The [source manifest](tools/rider/references.json) records the download location, exact member path and SHA-256 digest of each of the 55 external references. The 55 listed workshop references use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
@@ -56,7 +65,7 @@ The runtime uses [Three.js](https://github.com/mrdoob/three.js/blob/dev/LICENSE)
 
 ## Rebuilding the assets
 
-The supplied GLB and WebP files are ready for the normal site build. To regenerate them, install the project dependencies with `npm ci` and use a Python environment with NumPy, SciPy, Numba and Pillow. The verified build used Node 24.24.0, Python 3.10.20, NumPy 2.2.6, SciPy 1.15.2, Numba 0.66.0, Pillow 12.3.0 and cwebp 1.6.0. Put `node`, `curl` and `cwebp` on PATH.
+The supplied GLB and WebP files are ready for the normal site build. To regenerate them, install the project dependencies with `npm ci` and use a Python environment with NumPy, SciPy, Numba and Pillow. The verified build used Node 24.24.0, Python 3.10.20, NumPy 2.2.6, SciPy 1.15.2, Numba 0.66.0, Pillow 12.3.0 and cwebp 1.6.0. Put `node`, `curl`, `cwebp` and `dwebp` on PATH.
 
 Run from the project root. The first two commands fetch the numeric and texture references, check their digests and cache them under `tools/rider/.work/`. The system texture pack server must support HTTP range requests.
 
@@ -67,6 +76,7 @@ python tools/rider/materials.py
 python tools/rider/uniform.py
 python tools/rider/face.py
 node tools/rider/lod.mjs
+python tools/rider/chart.py | diff - src/rider/portrait.ts
 ```
 
 To compare a new build without touching the shipped models, set `RIDER_STAGING=1` in the shell before running these commands. The alternate output goes to `tools/rider/.work/rebuild/`. The normal build includes the finished portrait WebPs. To repackage the supplied PNGs separately, run `node tools/rider/portraits.mjs "/path/to/Riders"` with one full-name PNG per rider. The command encodes the original resolution and a 192-pixel thumbnail and drops source metadata.
@@ -87,13 +97,13 @@ The browser suite renders every preset at both detail levels, toggles the hero c
 
 | Isolated rider measurement | Result |
 | --- | --- |
-| Shipped model assets | 26 GLB and 48 WebP, 16,761,716 bytes |
-| Default rider including maps | 4,367,520 bytes before HTTP compression |
-| Full hero | 107,374 to 123,144 visible triangles |
-| Hero with reduced costume | 51,207 to 68,072 visible triangles |
-| Background cadet | 18,629 to 18,834 visible triangles |
-| Visible draws per rider | 8, plus up to 5 shadow draws for a hero |
+| Shipped model assets | 26 GLB and 48 WebP, 25,601,196 bytes |
+| Default rider including maps | 5,592,492 bytes before HTTP compression |
+| Full hero | 136,902 to 159,068 visible triangles |
+| Hero with reduced costume | 79,231 to 105,411 visible triangles |
+| Background cadet | 18,507 to 18,858 visible triangles |
+| Draws including shadows | 14 to 16 for a hero, 9 to 10 for a cadet |
 
-An independent rebuild using the 55 verified source inputs reproduced all 74 model assets byte for byte. The 22 separately packaged picker images total 2,343,400 bytes. The selector requests individual large images as needed. After a visit to every rider, the isolated renderer returned to its initial active set of 42 geometries and 26 textures.
+An independent rebuild using the 55 verified references and the eleven packaged portraits reproduced all 74 model assets byte for byte. The 22 separately packaged picker images total 2,343,400 bytes. The selector requests individual large images as needed. After a visit to every rider, the isolated renderer returned to its initial active set of 17 geometries and 26 textures.
 
 Distances in the tests use the deformed vertices against analytic course surfaces. Decorative fasteners, rope knots and plank seams can differ from those surfaces. Secondary motion uses controlled springs and joint rotations. It does not perform cloth or individual hair-strand collision. CPU measurements include matrix and skeleton updates and exclude rasterization. Device frame rates and whole-game completion require the game-level tests.

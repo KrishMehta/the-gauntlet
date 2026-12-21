@@ -97,36 +97,61 @@ export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:
  const escarpment=createCliff(kit,scene)
  const course=new CourseArt(kit,scene)
  progress(.87)
- const focus=V(),previous=V(10000,10000,10000)
+ const focus=V(),previous=V(10000,10000,10000),key=lightVector.clone()
+ let sitting=-1
+ // Spend the whole shadow map on the rider during inspection. Resolve
+ // the plaits and the small shadows they cast across the face.
+ const fitShadows=()=>{
+   const close=sitting>=0,sh=sun.shadow
+   const r=close?1.35:[11,13,15,17][q]
+   Object.assign(sh.camera,{left:-r,right:r,top:r,bottom:-r,near:close?53:.5,far:close?59:115})
+   sh.camera.updateProjectionMatrix()
+   sh.normalBias=close?.0015:.016
+   sh.bias=close?-.00012:-.00021
+   sh.radius=close?(q<2?2.4:4.6):1.6
+ }
  const setQuality=(level:number)=>{
    q=level;kit.textures.setQuality(q);world.setQuality(q);escarpment.setQuality(q)
-   const size=[768,1280,2048,3072][q],r=[11,13,15,17][q]
+   const size=[768,1280,2048,3072][q]
    const sh=sun.shadow
    if(sh.mapSize.x!==size){
      sh.map?.dispose();sh.map=null
      sh.mapSize.set(size,size)
-     sh.camera.left=-r;sh.camera.right=r;sh.camera.top=r;sh.camera.bottom=-r
-     sh.camera.updateProjectionMatrix()
    }
+   fitShadows()
  }
  setQuality(q)
  const update=(dt:number,t:number,camera:T.PerspectiveCamera,p:Point,wind:number)=>{
-   camera.getWorldDirection(focus).multiplyScalar(3.8)
-   focus.x+=p.x;focus.y+=p.y+1.2;focus.z+=p.z
+   camera.getWorldDirection(focus).multiplyScalar(sitting>=0?0:3.8)
+   focus.x+=p.x;focus.y+=p.y+(sitting>=0?1.02:1.2);focus.z+=p.z
    if(previous.distanceToSquared(focus)>.65){
      previous.copy(focus)
-     sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(lightVector,56)
+     sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(key,56)
      sun.target.updateMatrixWorld()
    }
    course.update(t,wind,camera,sun);world.update(dt,t,camera)
  }
- let litPortrait=false
- const portrait=(active:boolean)=>{
-   if(litPortrait===active)return
-   litPortrait=active
-   rim.position.set(active?-.98:-.7,active?.49:.5,active?.67:1)
-   rim.color.setHex(active?0xffe7ce:0xc4daf9)
-   rim.intensity=active?2.57:.68
+ // The backlight breaks from opposite sides of the ridge in the source
+ // portraits. Keep the light fixed in world space as the model is turned.
+ const portrait=(index:number)=>{
+   if(sitting===index)return
+   sitting=index
+   const active=index>=0
+   if(active){
+     const side=[1,-1,-1,1,1,1,-1,-1,-1,-1,-1][index]
+     key.set(.53*side,.39,-.85).normalize().applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
+     rim.position.set(-side*.45,.50,1).applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
+   }else{
+     key.copy(lightVector)
+     rim.position.set(-.7,.5,1)
+   }
+   sun.intensity=active?5.75:3.26
+   sun.color.setHex(active?0xffcf91:0xffdfae)
+   rim.color.setHex(active?0xfffce9:0xc4daf9)
+   rim.intensity=active?.904:.68
+   hemi.intensity=active?1.29:1.5
+   previous.setScalar(10000)
+   fitShadows()
  }
  return {scene,course,world,kit,sun,update,escarpment,setQuality,portrait}
 }

@@ -79,7 +79,7 @@ float shafts(vec2 d,float facing){
 // sky cannot smear a dark strand of hair or a blade across the silhouette.
 vec3 rackFocus(vec3 sharp,float z,float seed){
  if(portrait==0.)return sharp;
- float plane=mix(3.12,1.42,portrait);
+ float plane=mix(4.58,2.08,clamp((portrait-.18)/.82,0.,1.));
  if(z<plane)return sharp;
  float blur=smoothstep(plane,plane+3.3,z);
  float radius=mix(.0041,.009,portrait)*blur;
@@ -100,7 +100,8 @@ void main(){
  float r=noise(gl_FragCoord.xy);
  vec3 value=rackFocus(texture2D(radiance,vUv).rgb,z,r);
  float contact=occlusion(z,r);
- value*=contact;
+ float sitter=step(.001,portrait)*(1.-smoothstep(3.5,5.5,z));
+ value*=mix(contact,.57+.43*contact,sitter);
  value+=texture2D(bloom,vUv).rgb*.21;
  vec2 d=(vUv-sunScreen.xy)*vec2(aspect,1.);
  float radius=length(d);
@@ -112,14 +113,14 @@ void main(){
  // Gold highlights and blue-grey negative fill. Preserve the skin midtones.
  float lum=dot(value,vec3(.2126,.7152,.0722));
  float low=1.-smoothstep(0.,.3,lum);
- value=mix(vec3(lum),value,1.035);
- value*=mix(vec3(1.079,1.012,.941),vec3(.81,.942,1.12),low);
+ value=mix(vec3(lum),value,mix(1.035,.944,sitter));
+ value*=mix(mix(vec3(1.079,1.012,.941),vec3(.81,.942,1.12),low),vec3(1.,.984,.965),sitter*.78);
  value+=vec3(.002,.003,.005)*low;
  value*=1.+.09*smoothstep(.1,.82,lum);
  gl_FragColor=vec4(max(vec3(0.),value),1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- gl_FragColor.rgb=(gl_FragColor.rgb-.33)*1.058+.33+vec3((r-.5)*.008);
+ gl_FragColor.rgb=(gl_FragColor.rgb-.33)*mix(1.058,.995,sitter)+.33+vec3((r-.5)*.008);
 }`
 function pass(fragmentShader:string,uniforms:Record<string,T.IUniform>){
  return new T.ShaderMaterial({uniforms,vertexShader:fullscreen,fragmentShader,depthTest:false,depthWrite:false})

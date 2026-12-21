@@ -205,12 +205,19 @@ class Surface:
             cursor=0
             for layer,record,indices in meshes:
                 n=len(record['POSITION'])
-                strength={'Eyes':.28,'Brow':.22,'Lashes':.25,'Hair':.86,'Face':.66}.get(layer,.9)
+                strength={'Eyes':.235,'Brow':.22,'Lashes':.25,'Hair':.86,'Face':.50}.get(layer,.9)
                 record['COLOR_0']*=(1-strength+strength*ao[cursor:cursor+n,None])
                 cursor+=n
         glb=Glb(self.rig)
         for layer,record,indices in meshes:
-            glb.geometry(layer,record,indices,materials[layer])
+            if layer=='Face':
+                from chart import unroll
+                record['TEXCOORD_0']=unroll(record['TEXCOORD_0'])
+            optical=None
+            if layer=='Eyes' and 'morph:Portrait' in record:
+                from chart import gaze_normals
+                optical=gaze_normals(int(name.split('-')[1]),record)
+            glb.geometry(layer,record,indices,materials[layer],optical)
             print(f'{name}/{layer}', len(record['POSITION']), 'vertices',len(indices),'triangles')
         glb.write(name)
 
@@ -328,13 +335,27 @@ class Glb:
         self.doc['textures'].append(texture)
         return {'index':len(images)-1}
 
-    def geometry(self,name,record,indices,mat):
+    def geometry(self,name,record,indices,mat,optical=None):
         attrs={}
         targets=[]
         names=[]
+        # Reflections on the corneal bulge, lips and upper lids move with
+        # the expression. Add the change in surface normal to the artist's
+        # smooth base normals so the UV seams stay invisible.
+        expression = name in ('Eyes','Face')
+        if expression:
+            p=record['POSITION']
+            base=norms(p,indices)
+            if mat.get('smiling_normals'):
+                raised=norms(p+record['morph:Smile'],indices)
+                record['NORMAL']=unit(record['NORMAL']+base-raised)
         for key,a in record.items():
             if key.startswith('morph:'):
-                targets.append({'POSITION':self.access((np.round(a*32768.)/32768.).astype('<f4'),'VEC3',take_min=True)})
+                target={'POSITION':self.access((np.round(a*32768.)/32768.).astype('<f4'),'VEC3',take_min=True)}
+                if expression:
+                    delta=optical if key=='morph:Portrait' and optical is not None else norms(p+a,indices)-base
+                    target['NORMAL']=self.access(np.rint(np.clip(delta,-1,1)*127).astype('i1'),'VEC3',True)
+                targets.append(target)
                 names.append(key.split(':')[1])
             elif key=='POSITION':
                 attrs[key]=self.access((np.round(a*32768.)/32768.).astype('<f4'),'VEC3',take_min=True)

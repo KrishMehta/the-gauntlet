@@ -7,7 +7,7 @@ import {host,setup} from '../../tools/browser.mjs'
 import {controlled,replay,click} from '../../tools/run-course.mjs'
 import {plan} from '../../tools/route.ts'
 
-assert.ok(process.argv[2],'Pass a clean build of the original six-rider release')
+assert.ok(process.argv[2],'Pass a clean build of a previous game release')
 const old=await host(resolve(process.argv[2]))
 const current=await host(resolve(process.env.SITE||'.work/site/dist'))
 const origin=new URL(current.url).origin
@@ -16,7 +16,9 @@ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('gauntlet.v1')
 const picker=()=>click(page,'riders')
 try{
   await go()
-  assert.equal(await page.locator('.cadet b').textContent(),'Aster Vale')
+  const first=await page.locator('.cadet b').textContent()
+  const original=first==='Aster Vale'
+  if(!original)assert.equal(first,'Violet Sorrengail')
   // Model an atomic switch of the hosting alias. The tab keeps its original
   // entry point and can only fetch new resources from the next release.
   const before=requests.length
@@ -30,7 +32,7 @@ try{
   await page.locator('body[data-screen=home]').waitFor()
   assert.equal((await state()).settings.preset,3)
   assert.ok(requests.slice(before).some(u=>u.includes('/packs/rider-3-')))
-  assert.equal(await page.locator('.cadet b').textContent(),'Oren Aras')
+  assert.equal(await page.locator('.cadet b').textContent(),original?'Oren Aras':'Sawyer Henrick')
   console.log('PASS pre-update tab equipped a previously unrequested rider after the switch')
 
   await page.evaluate(()=>window.freeze())
@@ -41,9 +43,22 @@ try{
   const save=await state()
   assert.equal(save.stats.practice.best.time,r.total)
   assert.equal(save.stats.practice.best.splits.length,5)
+  // Save the already-earned bonus on a release with the eleven-rider picker.
+  // On a six-rider release we can only save slot four before migration.
+  if(!original){
+    await page.locator('body[data-screen=cinema]').waitFor({timeout:15000})
+    await click(page,'skip')
+    await page.locator('body[data-screen=results]').waitFor()
+    await click(page,'home')
+    await picker()
+    await click(page,'rider-10')
+    await click(page,'choose')
+    await page.locator('body[data-screen=home]').waitFor()
+    assert.equal((await state()).settings.preset,10)
+  }
   await page.reload()
   await page.locator('body[data-screen=home] #loader[hidden]').waitFor({state:'attached',timeout:45000})
-  assert.equal(await page.locator('.cadet b').textContent(),'Sawyer Henrick')
+  assert.equal(await page.locator('.cadet b').textContent(),original?'Sawyer Henrick':'Liam Mairi')
   assert.deepEqual((await state()).stats,save.stats)
   await picker()
   await click(page,'rider-10')

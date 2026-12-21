@@ -1,8 +1,11 @@
 """Fit the supplied rider portrayals to CC0 reference geometry offline."""
 import numpy as np
-from mesh import Surface, V, X, Y, ease, norms, turn, unit
-from human import obj,morph,bones,delta,binding
+from mesh import Surface, V, ease, norms
+from human import obj,morph,bones,delta
 from rig import HEAD,rig
+from features import Portrait, RIM, LINING, RECESS
+from vellus import groom_face, lash_tint
+from tessellate import refine
 import sys
 
 # Adult craniofacial presets. Each design combines independent CC0 morphs
@@ -120,14 +123,14 @@ TINT=[
 SIZE=(768,1856)
 FACE_RECT=(1280,352,2048,1768)
 NECK_RECT=(400,0,1168,440)
-BROW_COLOR=['4c3529','271817','211716','38251c','ae8c65','382419',
-            '2d201e','211819','161417','342420','795337']
+BROW_COLOR=['4c3529','271817','211716','38251c','927869','382419',
+            '2d201e','211819','161417','342420','51362a']
 EYE_WHITE=['b1abad','958883','a49a91','b0a7a2','ada6a4','aaa198',
            'b0a7a6','a79a92','a19489','aea7a4','b2aea9']
 
 def wound(x,y):
     """Signed distance in millimetres to the scar crossing the left brow."""
-    return -x-44+.476*y+.4*np.sin(y*.31)+.22*np.sin(y*.73)
+    return -x-48.2+.476*y+.4*np.sin(y*.31)+.22*np.sin(y*.73)
 
 class Face:
     def __init__(self,index):
@@ -155,8 +158,8 @@ class Face:
         self.scale[0]*=.985
         self.scale[2]*=.985
         self.scale[1]*=.99
-        # Sculpt below the temples in metric space. Apply the deformation to
-        # the reference too, so bound eyelids and brows still fit the head.
+        # Sculpt below the temples in metric space. Keep the preliminary
+        # mesh separate from the calibrated face to preserve scalp anchors.
         x,y,z=self.local(self.ref).T*1000
         y-=self.local(j['eye.R'][0])[1]*1000
         jaw,cheek,neck,lip=SCULPT[index]
@@ -196,6 +199,8 @@ class Face:
         self.breath=delta('jawOpen')*.105
         self.expression()
         self.morphs={'Blink':self.blink,'Breathe':self.breath,'Smile':self.smile}
+        self.figure=Portrait(self)
+        self.figure.apply()
 
     def expression(self):
         # Work in the face plane below the eyes. The cranium, scalp fit and
@@ -249,8 +254,13 @@ class Face:
         return (p-self.center)*self.scale+HEAD
 
     def weights(self,p):
-        head=ease(1.472,1.561,p[:,1])
-        chest=.77*ease(1.505,1.443,p[:,1])
+        # The concealed neck follows the sewn collar, then releases
+        # gradually to the upper cervical joint and the jaw.
+        y,z=p[:,1],p[:,2]
+        chin=ease(-.073,-.104,z)
+        free=np.maximum(ease(1.504,1.553,y),chin)
+        head=free*ease(1.47,1.56,y)
+        chest=.72*(1.-free)
         return {'Head':head,'Neck':1-head-chest,'Chest':chest}
 
     def chart(self):
@@ -269,6 +279,18 @@ class Face:
         p[:,0]*=1.-side*.3*ease(.055,.108,abs(p[:,0]))
         p[:,0]*=1.-.08*base
         p[:,2]*=1-.18*base
+        # Fit the lower neck inside the sloped stand, including the seam
+        # allowance. Protect the underside of the chin and the hairline.
+        x,y,z=p.T
+        base=np.maximum(1.522-y,0.)
+        width=(.080 if self.male else .073)+.282*base
+        depth=.061+.307*base
+        r=np.hypot(x/width,(z+.013)/depth)
+        constrained=.85+.083*np.tanh((r-.85)/.083)
+        keep=1.-(1.-ease(1.516,1.55,y))*(1.-ease(-.073,-.103,z))
+        k=1.-(1.-keep)*np.where(r>.85,1.-constrained/np.maximum(r,.001),0.)
+        p[:,0]*=k
+        p[:,2]=(z+.013)*k-.013
         uv=raw.uv[ti]
         u,v=uv.T
         skin=(u>.631)&(v>.144)&(v<.826)
@@ -295,12 +317,18 @@ class Face:
         ear=ease(.067,.083,x)*np.exp(-((h+.019)/.043)**2)
         exposed=np.maximum(ear,np.maximum(cheek,nose)*ease(-.067,-.115,p[:,2]))
         vertex*=1.-exposed[:,None]*np.array([.0,.135,.119])
+        lash_tint(self,vi,vertex)
+        vertex[np.isin(vi,RIM)]*=[.87,.83,.78]
+        vertex[np.isin(vi,LINING)]*=[.38,.26,.23]
+        vertex[np.isin(vi,RECESS)]*=[.13,.061,.049]
         # The same normal on shared vertices prevents hard lines between
         # different UV islands under the jaw, ears and eyelids.
         fitted=self.points.copy()
         fitted[vi]=p
         normals=norms(fitted,vi[tri])[vi]
         morphs={name:t[vi]*self.scale for name,t in self.morphs.items()}
+        p,tri,atlas,normals,vertex,morphs=refine(
+            self.figure.origin,p,tri,atlas,normals,vertex,morphs,deep,vi)
         if self.opening:
             # Bake the portrait shape into the existing Smile channel. The
             # artist-fitted UVs and normals stay aligned with its landmarks.
@@ -309,117 +337,55 @@ class Face:
         if self.index in (1,2,10):
             self.teeth(m)
         eyebrow='eyebrow005' if self.index in (4,8) else 'eyebrow001'
-        for key,layer in [('high-poly','Eyes'),(eyebrow,'Brow'),('eyelashes03','Lashes')]:
-            base=obj(key)
-            kept=base.faces
-            # Use the gloss of the iris material directly and omit the separate
-            # transparent cornea, avoiding an extra draw on every head.
-            if layer=='Eyes':
-                refuv=base.uv[kept[:,:,1]].mean(1)
-                kept=kept[~((refuv[:,0]>.869)&(refuv[:,1]<.135))]
-            refs=kept[:,:,0]
-            unique,tri=np.unique(kept.reshape(-1,2),axis=0,return_inverse=True)
-            tri=tri.reshape(-1,3)
-            vi,ti=unique.T
-            coords=self.local(binding(key,self.ref))
-            p=coords[vi]
-            uv=base.uv[ti]*[1,-1]+[0,1]
-            n=norms(coords,refs)[vi]
-            moves=None
-            if key=='eyelashes03':
-                moves={'Blink':self.local(binding(key,self.ref+self.blink))[vi]-p}
-                anchor=self.joints['eye.R'][0][1]
-                short=.56 if self.male else (.83 if self.index==6 else .715)
-                p[:,1]=anchor+(p[:,1]-anchor)*short
-                p[:,0]*=1.-ease(.037,.056,abs(p[:,0]))*(.086 if self.male else .034)
-                p[:,2]+=.00065 if self.male else .0003
-            if key==eyebrow:
-                eye=self.joints['eye.R'][0,1]
-                width=[1.03,1.02,1.24,1.10,1.15,1.12,1.09,1.15,1.23,1.23,1.05][self.index]
-                sx=abs(p[:,0])
-                if eyebrow=='eyebrow005':
-                    # Softer, fuller growth over the inner eye.
-                    middle=np.interp(sx,[.013,.022,.033,.043,.055],
-                                     [.0061,.0069,.0087,.0112,.0107])
-                    p[:,1]+=(p[:,1]-eye-middle)*(.88-.64*ease(.024,.042,sx))
-                    p[:,1]+=.0012*ease(.032,.018,sx)-.002*ease(.045,.056,sx)
-                p[:,2]-=.00084
-                p[:,1]+=.0016+(width-1.)*(p[:,1]-eye-.010)
-                if self.index==4:
-                    p[:,1]+=.0031*ease(.022,.042,sx)-.0012*ease(.022,.013,sx)
-                    p[:,0]*=1.-.14*ease(.038,.012,sx)
-                    p[:,2]-=.0014*ease(.042,.022,sx)
-                elif self.index==6:
-                    p[:,1]+=.002*ease(.019,.041,sx)
-                elif self.index in (1,2,7,10):
-                    p[:,1]+=.0016*ease(.044,.018,sx)
-                if self.index==8:
-                    # A hairless notch along the same line that the cut takes
-                    # over the underlying skin. Keep the normal and UV seams.
-                    p,tri,uv,n=self.brow_gap(p,tri,uv,n)
-            if layer=='Eyes':
-                centre=np.where(p[:,0,None]>0,self.joints['eye.R'][0],self.joints['eye.L'][0])
-                moves={'Glance':(p-centre)@(turn(Y,.110)-np.eye(3)).T,
-                       'Look':(p-centre)@(turn(X,.092)-np.eye(3)).T}
-                p[:,2]-=.00118
-            color='ffffff'
-            if layer=='Eyes':
-                color=EYE_WHITE[self.index]
-            if layer=='Brow':
-                color=BROW_COLOR[self.index]
-            m.append(p,tri,uv,'Head',color,n,moves,layer=layer)
+        for side in (0,1):
+            self.figure.eye(m,side,EYE_WHITE[self.index])
+        groom_face(m,self,eyebrow,BROW_COLOR[self.index],wound)
         return {
-            'Face':dict(map=f'face-{self.index}.webp',normal='skin-n.webp',scale=.169,rough=.628),
+            'Face':dict(map=f'face-{self.index}.webp',normal='skin-n.webp',scale=.169,rough=.628,
+                        smiling_normals=bool(self.opening)),
             'Eyes':dict(map=f'eyes-{self.index}.webp',rough=.155),
             'Brow':dict(map=eyebrow+'.webp',rough=.84,alpha=.47,double=True),
             'Lashes':dict(map='eyelashes03.webp',rough=.88,alpha=.54,double=True),
         }
 
     def teeth(self,m):
-        # Upper incisors, lateral incisors and canines are fixed to the
-        # maxilla, independent of the lower jaw's breathing animation.
+        """Upper arcade, fixed to the maxilla during jaw movement."""
+        i=self.index
         mouth=self.points[474,1]
-        bridge=self.points[537,2]-.0003
-        rows=np.array([0.,.14,.55,.85,.964,1.])[:,None]
-        columns=np.array([-1.,-.86,-.48,0.,.48,.86,1.])[None,:]
+        bridge=self.points[537,2]-.00015
+        drop={1:10.15,2:5.33,10:6.61}[i]
+        offset={1:-.62,2:-.93,10:-.42}[i]
+        curve={1:.35,2:-.19,10:.0}[i]
+        rows=np.array([0.,.30,.55,.77,.895,.96,.99,1.])[:,None]
+        columns=np.array([-1.,-.94,-.78,-.47,0.,.47,.78,.94,1.])[None,:]
         for side in (-1,1):
             start=0.
-            for width,drop in [(8.55,6.85),(6.65,6.25),(6.5,6.8),(5.7,6.2)]:
+            teeth=[(8.49,.0,.75),(6.68,.65,1.38),(5.72,.32,1.83),(4.46,.87,1.25)]
+            for j,(width,reduction,radius) in enumerate(teeth):
                 centre=side*(start+width*.5)
-                x=centre+columns*(width*.5+.026)*(1.-.063*rows**11)
-                y=(1.-rows)*8.-rows*drop+.61*columns**6*rows**8+.0037*x*x
-                z=.0198*x*x+.52*columns**4+.68*(rows-.5)**2
+                # Slight individual rotations, curved enamel and a softer
+                # incisal margin than the more upright sides of each tooth.
+                tilt=.14*np.sin(i+side*3.7+j*2.3)
+                incisor=.19*rows**12+.26*(1.-rows)**5
+                xx=centre+columns*(width*.5+.017-incisor)
+                x=xx+offset
+                crown=radius*columns**6*rows**6
+                y=(1.-rows)*4.-rows*(drop-reduction)
+                y=y+crown+.003*xx**2+tilt*columns+curve*xx*.05
+                z=.0218*xx**2+.0000078*xx**4
+                z+=.57*columns**4+.76*(rows-.62)**2+.24*rows**14+tilt*columns
                 xyz=np.stack([x,y,z],axis=2)*.001+[0.,mouth,bridge]
-                # Compensate for the occlusion baked with the lips at rest.
-                shade=.988-.108*columns**6-.132*(1.-rows)-.0205*abs(x)
+                # The lip shades the roots and the cheeks shade the back
+                # teeth. Light passes more easily through the thin edge.
+                shade=.91-.32*columns**6-.17*rows**13-.21*columns**2
+                shade*=.22+.78*ease(.33,.76,rows)
+                shade*=1.-.84*ease(7.1,24.5,abs(xx))
+                hue=np.array([.97,.793,.625])*(1.+(.036 if side==1 else -.025)*tilt)
+                c=np.clip(shade[:,:,None]*hue,.018,1.)
                 uv=np.broadcast_to(np.array([726,1452])/SIZE,(*x.shape,2))
-                m.grid(xyz,'Head',np.repeat(shade[:,:,None],3,axis=2),uv=uv,layer='Face')
+                m.grid(xyz,'Head',c,uv=uv,layer='Face')
                 start+=width
 
-    def brow_gap(self,p,tri,uv,n):
-        # Clip both halves at the edges of the scar. Intersections inherit
-        # the UVs of the original brow hairs, so neither half is stretched.
-        d=wound(p[:,0]*1000,(p[:,1]-self.joints['eye.R'][0,1])*1000)
-        points=list(np.hstack([p,uv,n]))
-        faces=[]
-        for side in (-1,1):
-            dist=side*d-.92
-            splits={}
-            for face in tri:
-                poly=[]
-                for a,b in zip(face,np.roll(face,-1)):
-                    if dist[a]>=0:poly.append(a)
-                    if (dist[a]>=0)==(dist[b]>=0):continue
-                    key=tuple(sorted([a,b]))
-                    if key not in splits:
-                        t=dist[a]/(dist[a]-dist[b])
-                        splits[key]=len(points)
-                        points.append(points[a]*(1-t)+points[b]*t)
-                    poly.append(splits[key])
-                for j in range(1,len(poly)-1):faces.append([poly[0],poly[j],poly[j+1]])
-        used,idx=np.unique(faces,return_inverse=True)
-        values=np.asarray(points)[used]
-        return values[:,:3],idx.reshape(-1,3),values[:,3:5],unit(values[:,5:])
 
 def build(index,hair=True):
     face=Face(index)

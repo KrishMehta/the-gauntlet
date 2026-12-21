@@ -4,7 +4,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { TieredTextures } from '../textures'
+import { dressHair } from './hair'
+import { skin, cornea } from './surface'
 import { Motion } from './motion'
+import { holdCarving } from './keepsake'
+import { createTailoring } from './proportions'
 import { presets, type RiderPose } from './pose'
 export { presets, type RiderPose, type RiderState, type Contact } from './pose'
 
@@ -86,6 +90,9 @@ function asset(name: string): Promise<THREE.Group> {
           if (shared) material[channel] = shared
           else textures.set(key, texture)
         }
+        if (node.name === 'Hair') dressHair(material)
+        if (node.name === 'Face') skin(material)
+        if (node.name === 'Eyes') cornea(material)
         if (node.name === 'Brow' || node.name === 'Lashes') {
           material.alphaTest = .025
           material.transparent = true
@@ -137,6 +144,7 @@ export async function createRider(preset = 0, background = false): Promise<Rider
   const unused: THREE.Object3D[] = []
   group.traverse(part => {
     if (part.name.startsWith('Kit') && part.name !== 'Kit' + index) unused.push(part)
+    if (part.name === 'Carving' && index !== 10) unused.push(part)
   })
   for (const part of unused) part.removeFromParent()
   const primary = group.getObjectByName('Uniform') as THREE.SkinnedMesh
@@ -159,15 +167,30 @@ export async function createRider(preset = 0, background = false): Promise<Rider
     node.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.52)
     parts.push(node)
   })
+  const tailoring = createTailoring(index)
+  for (const mesh of parts) mesh.geometry = tailoring.fit(mesh)
   const materials = parts.map(p => p.material)
   const originals = parts.map(p => p.geometry)
   let costumeVersion = 0
   const masks: THREE.SkinnedMesh[] = []
   const held = group.getObjectByName('HeldBlade')
   const sheath = group.getObjectByName('StowedGrip')
+  const carving = group.getObjectByName('Carving') as THREE.SkinnedMesh | undefined
+  const carvingIndex = carving ? parts.indexOf(carving) : -1
+  let belt = carving?.geometry
+  let inHand: THREE.BufferGeometry | undefined
+  let showing = false
+  function displayCarving(portrait: boolean) {
+    if (!carving || !belt) return
+    showing = portrait
+    if (portrait) inHand ??= holdCarving(carving,belt)
+    carving.geometry = portrait ? inHand! : belt
+    if (masks[carvingIndex]) masks[carvingIndex].geometry = carving.geometry
+  }
   const motion = new Motion(group, skeleton, parts, index)
   let ghost = false
   function update(dt: number, pose: RiderPose = {}) {
+    if (showing !== !!pose.portrait && carving) displayCarving(!!pose.portrait)
     if (held) held.visible = pose.state === 'dagger'
     if (sheath) sheath.visible = pose.state !== 'dagger'
     if (ghost) masks.forEach((mask,i)=>{mask.visible=parts[i].visible})
@@ -191,9 +214,15 @@ export async function createRider(preset = 0, background = false): Promise<Rider
       // Both levels have identical skin indices, inverse bind matrices and
       // atlas coordinates. Keep every live bone and facial morph untouched.
       parts.forEach((mesh, i) => {
-        if (!['Uniform','StowedGrip','HeldBlade','Kit' + index].includes(mesh.name)) return
+        if (!['Uniform','StowedGrip','HeldBlade','Carving','Kit' + index].includes(mesh.name)) return
         const alternate = reduced?.getObjectByName(mesh.name) as THREE.SkinnedMesh | undefined
-        mesh.geometry = alternate?.geometry ?? originals[i]
+        mesh.geometry = alternate ? tailoring.fit(alternate) : originals[i]
+        if (mesh === carving && belt !== mesh.geometry) {
+          inHand?.dispose()
+          inHand = undefined
+          belt = mesh.geometry
+          displayCarving(showing)
+        } else if (mesh === carving) displayCarving(showing)
         if (masks[i]) masks[i].geometry = mesh.geometry
       })
     },
@@ -225,6 +254,8 @@ export async function createRider(preset = 0, background = false): Promise<Rider
       ++costumeVersion
       group.removeFromParent()
       skeleton.dispose()
+      inHand?.dispose()
+      tailoring.dispose()
       releaseHead()
       group.clear()
     },
