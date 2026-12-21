@@ -44,6 +44,7 @@ The [input adapters](tests/playability/devices.mjs) substitute only `navigator.g
 * Chrome pointer lock no longer conflicts with pointer capture.
 * Space on Begin or Resume no longer jumps. Resuming with B keeps the rider on the rope. A later deliberate drop still works.
 * Page Up, Page Down and the controller's right stick scroll the lower part of Run records.
+* An input check in Firefox caught a double step from Medium to Ultra while changing graphics quality. D-pad and stick directions now repeat only where useful. On Chrome, Firefox and WebKit, holding a direction for 950 ms advanced one graphics level and flipped one toggle. All 20 Firefox gamepad checks passed on the retest.
 * The touch timer now clears the camera button by 12 pixels in both landscape sizes and 8 pixels in portrait.
 * A follow-up Chrome test verified that an interrupted touch clears the joystick. Switching to keyboard clears both active touch toggles. Mobile help now directs players to Pause to retry.
 
@@ -56,6 +57,14 @@ In a separate Chrome run, each input profile caught the starting rope and then d
 | Keyboard | 00:02.55 | 00:32.55 | 00:42.58 |
 | Controller samples | 00:02.60 | 00:32.60 | 00:42.63 |
 | Emulated touch | 00:02.65 | 00:32.65 | 00:42.68 |
+
+## Timing and recovery
+
+[Guidance tests](tests/guidance.test.ts) cover 315 wheel exits at different starting angles, reaction times and offsets between pressing Jump and moving forward. A rider at rest can supply direction for the first 90 milliseconds of a vertical jump. The horizontal push is applied once. Height is unaffected. Another 192 approaches check the corresponding stationary launches from granite and moving iron. The chimney now gives a direction when the rider stops against the face of a wall.
+
+[Clearance tests](tests/clearance.test.ts) replay a sprint around the outside of the wheel at 66 different phases. The rider cannot grab through its spokes. The test also reaches the outside rescue rope, climbs to the exit and verifies the 30-second cost.
+
+[Interrupted transfer tests](tests/playability/interruptions.mjs) return short responses to a disposable browser on loopback. These checks exercise the automatic retry, missing leather textures, early scene failure, reloading, the selection of a new rider before an old response arrives, cancellation and reloading a failed portrait. The deliberate failures log their expected load errors. Normal runs check for zero errors.
 
 ## Run locally
 

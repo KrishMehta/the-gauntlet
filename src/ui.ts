@@ -136,7 +136,7 @@ export class Interface{
     }else if(document.activeElement instanceof HTMLButtonElement&&document.activeElement!==b)document.activeElement.blur()
     if(performance.now()-this.lastHover>66){this.hooks.sfx('hover');this.lastHover=performance.now()}
   }
-  pad(command:'up'|'down'|'ok'|'back'|'left'|'right'):void{
+  pad(command:'up'|'down'|'ok'|'back'|'left'|'right',repeat=false):void{
     if(this.screen==='play')return
     if(command==='back'){this.back();return}
     if(this.screen==='cinema'){if(command==='ok')this.hooks.skip();return}
@@ -150,6 +150,9 @@ export class Interface{
       els[k].click()
     }else if((command==='left'||command==='right')&&els[k].matches('input,select')){
       const item=els[k] as HTMLInputElement|HTMLSelectElement
+      // Discrete choices should never cycle while a stick is held. Sliders
+      // and lists can still repeat without a trip back through neutral.
+      if(repeat&&item.type!=='range')return
       const d=command==='left'?-1:1
       if(item instanceof HTMLSelectElement)item.selectedIndex=(item.selectedIndex+d+item.options.length)%item.options.length
       else if(item.type==='checkbox')item.checked=!item.checked

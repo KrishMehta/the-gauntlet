@@ -25,7 +25,7 @@ Choose **Begin** for untimed practice. The first platform gives you time to look
 - **Presentation Day** gives you one attempt. Catching a rescue rope saves the run and adds 30 seconds. An uncaught fall ends the attempt.
 - **Time Trial** displays cumulative splits, differences from your best and an optional ghost. A retry or uncaught fall adds ten seconds. The same rope penalty applies.
 
-On the first log, sprint and correct a roll with a short tap. Slow to a normal run on the far side. Jump a stride before the edge and tap Jump as you land, or release forward on contact to steady yourself. At the wheel, watch the opening from the gold line.
+On the first log, sprint and correct a roll with a short tap. Slow to a normal run on the far side. Jump a stride before the edge and tap Jump as you land, or release forward on contact to steady yourself. Inside the wheel, stop on the gold line. Jump forward as the gap comes down. Hold Grab for a chance to catch the far ledge.
 
 On the spheres and bars, hold Grab, push forward, release into the upswing and keep Grab active for the next handhold. Sprint across the seven posts. Brace between the chimney walls and alternate left and right while holding forward, or tap Jump to climb. The side rope offers a second route. Take a run-up for the last wall. Jump near the gold band and catch the lip, or plant a blade to recover height.
 
@@ -62,6 +62,8 @@ The preview build in `dist/` expects a base of `/fourth-wing/`. [The production 
 | [Sound](SOUND.md) | Original score, spatial effects, mixer, browser activation and soundtrack generation |
 | [Progress](src/progress.ts) | Settings, run summaries, personal records and sampled Time Trial playback |
 | [Verification](VALIDATION.md) and [control checks](QA-INPUT.md) | Browser coverage, recorded routes, measurements and limits |
+
+The website build groups related scene files in [versioned packages](tools/art-pack.mjs). Each package preserves the original model and image data. The [loader](src/art.ts) streams progress into the title screen, retries interrupted transfers once and shares loaded artwork across the menu and the course. A model with missing textures cannot replace a saved rider.
 
 The runtime uses TypeScript, Three.js and WebGL 2. The same mathematical surfaces drive movement and foot placement. Each swing runs continuously. Character animation consumes the resulting positions. The course route planner and inspection screens live outside the production import graph.
 

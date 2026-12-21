@@ -45,7 +45,13 @@ async function quality(s,dev) {
   assert.match(labels[0],/Auto/)
   assert.deepEqual(labels.slice(1),['Low','Medium','High','Ultra'])
   for(const level of [0,1,2,3,-1,0]) {
-    if(dev.type==='pad') await dev.press(15)
+    if(dev.type==='pad'&&level===2){
+      // A held direction starting on Medium must not silently pass High
+      // while the renderer is allocating a new shadow map.
+      await dev.send([15])
+      await s.page.waitForTimeout(950)
+      await dev.send()
+    }else if(dev.type==='pad') await dev.press(15)
     else await field.selectOption(String(level))
     assert.equal(Number(await field.inputValue()),level)
     await s.frames(3)
@@ -83,7 +89,11 @@ async function toggle(s,dev,name) {
   if(dev.type==='pad'){
     await dev.press(13)
     assert.ok(await field.evaluate(el=>el===document.activeElement),'D-pad focus '+name)
-    await dev.press(0)
+    if(name==='hints'){
+      await dev.send([14])
+      await s.page.waitForTimeout(950)
+      await dev.send()
+    }else await dev.press(0)
   } else if(dev.type==='touch') await field.tap()
   else await field.click()
   assert.equal(await field.isChecked(),!before)

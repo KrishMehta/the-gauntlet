@@ -2,7 +2,8 @@ import { clamp } from './sim/course'
 import type {Input} from './sim/game'
 export type Device='keys'|'touch'|'pad'
 export const isSmallScreen=()=>matchMedia('(pointer:coarse)').matches||innerWidth<820
-export type Actions={pause:()=>void;restart:()=>void;unlock:()=>void;menuPad:(command:'up'|'down'|'ok'|'back'|'left'|'right')=>void;onDevice:(device:Device)=>void;recenter:()=>void;focusLost:()=>void}
+type Direction='up'|'down'|'left'|'right'
+export type Actions={pause:()=>void;restart:()=>void;unlock:()=>void;menuPad:(command:Direction|'ok'|'back',repeat?:boolean)=>void;onDevice:(device:Device)=>void;recenter:()=>void;focusLost:()=>void}
 export class Controls {
   pressed=new Set<string>()
   held=new Set<string>()
@@ -18,7 +19,8 @@ export class Controls {
   joyID=-1;joyOrigin={x:0,y:0}
   pointers=new Map<number,string>()
   locked=false
-  padTime=0
+  private padTime=0
+  private navDirection?:Direction
   ignoreDropUntilUp=false
   stickyGrab=false
   stickySprint=false
@@ -29,6 +31,7 @@ export class Controls {
     }
   }
   reset(){
+    this.navDirection=undefined
     this.held.clear();this.pressed.clear()
     this.stick.x=this.stick.y=this.delta.x=this.delta.y=0
     this.drag=undefined;this.joyID=-1;this.pointers.clear()
@@ -147,6 +150,7 @@ export class Controls {
     const pad=Array.from(navigator.getGamepads()).find(p=>p?.connected)
     if(!pad){
       this.pad.x=this.pad.y=this.padLook.x=this.padLook.y=0
+      this.navDirection=undefined
       this.prevButtons=[];this.padButtons=[]
       return
     }
@@ -157,19 +161,23 @@ export class Controls {
     this.padButtons=pad.buttons.map(b=>b.pressed||b.value>.48)
     if(!this.padButtons[1])this.ignoreDropUntilUp=false
     const press=(n:number)=>this.padButtons[n]&&!this.prevButtons[n]
-    if(!this.padButtons.some(Boolean)&&!(this.pad.x||this.pad.y||this.padLook.x||this.padLook.y)){this.padTime=0;return}
+    if(!this.padButtons.some(Boolean)&&!(this.pad.x||this.pad.y||this.padLook.x||this.padLook.y)){this.navDirection=undefined;return}
     this.setDevice('pad')
-    this.padTime-=dt
     if(!this.active){
+      this.padTime-=dt
+      const direction:Direction|undefined=this.pad.y>.58||this.padButtons[12]?'up':
+        this.pad.y<-.58||this.padButtons[13]?'down':
+        this.pad.x>.58||this.padButtons[15]?'right':
+        this.pad.x<-.58||this.padButtons[14]?'left':undefined
+      if(!direction)this.navDirection=undefined
       if(this.padLook.y)document.querySelector('.pages,.score')?.scrollBy(0,this.padLook.y*dt*600)
       if(press(0)||press(9))this.actions.menuPad('ok')
       else if(press(1)||press(8))this.actions.menuPad('back')
-      else if(this.padTime<=0){
-        if(this.pad.y>.58||this.padButtons[12])this.actions.menuPad('up')
-        else if(this.pad.y<-.58||this.padButtons[13])this.actions.menuPad('down')
-        else if(this.pad.x>.58||this.padButtons[15])this.actions.menuPad('right')
-        else if(this.pad.x<-.58||this.padButtons[14])this.actions.menuPad('left')
-        this.padTime=.2
+      else if(direction&&(direction!==this.navDirection||this.padTime<=0)){
+        const repeat=direction===this.navDirection
+        this.navDirection=direction
+        this.padTime=repeat ? .16 : .45
+        this.actions.menuPad(direction,repeat)
       }
       return
     }

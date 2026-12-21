@@ -97,7 +97,7 @@ export class Game{
    this.input=new Controls(canvas,{
      unlock:()=>this.sound.unlock(),pause:()=>this.pause(),restart:()=>this.retry(),recenter:()=>this.lens.recenter(),
      onDevice:d=>this.ui.setDevice(d),focusLost:()=>{if(this.ui.screen==='play')this.pause()},
-     menuPad:cmd=>{this.sound.unlock();this.ui.pad(cmd)}
+     menuPad:(cmd,repeat)=>{this.sound.unlock();this.ui.pad(cmd,repeat)}
    })
    this.ui.setDevice(this.input.device)
    this.apply('master')
