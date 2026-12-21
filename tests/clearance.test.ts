@@ -122,3 +122,31 @@ test('clearing a checkpoint deck on a long jump credits the last passed obstacle
    assert.equal(r.floor?.deck.save,target)
  }
 })
+
+test('the outside corner cannot be grabbed through the spokes but its loose rope is in reach',()=>{
+ for(let start=0;start<589;start+=9){
+   const r=new Run('practice',2)
+   for(let t=0;t<start;t++)step(r,[])
+   for(let t=0;t<370&&r.state!=='dead';t++){
+     const keys:Key[]=['w','shift','e']
+     if(t<56)keys.push('a')
+     if(t===81)keys.push('space')
+     step(r,keys)
+     assert.notEqual(r.hold?.deck.id,'wheelExit')
+   }
+   assert.equal(r.state,'dead')
+ }
+ const outside=new Run('practice',2)
+ for(let t=0;t<480&&outside.state!=='rope';t++){
+   const keys:Key[]=['w','shift']
+   if(t<50)keys.push('d')
+   if(t===52)keys.push('space')
+   if(t>=72)keys.push('e')
+   step(outside,keys)
+ }
+ assert.equal(outside.line?.deck.id,'wheelExit')
+ assert.equal(outside.penalties,30)
+ for(let i=0;i<950&&outside.floor?.deck.id!=='wheelExit';i++)step(outside,['w','e'])
+ assert.equal(outside.floor?.deck.id,'wheelExit')
+ assert.equal(outside.penalties,30)
+})

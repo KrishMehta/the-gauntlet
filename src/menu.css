@@ -42,12 +42,19 @@ small{font:550 clamp(10px,1.38dvh,16px) var(--caps);letter-spacing:.24em;text-tr
 @keyframes intro{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 #loader{background:radial-gradient(ellipse at 50% 45%,#262423,#111316 46%,#07090c 80%);transition:opacity .66s ease;pointer-events:auto}
 #loader.done{opacity:0;pointer-events:none}
-#loader section{width:min(78vw,440px);text-shadow:0 2px 16px #000}
-#seal{margin:auto auto 1.3rem;width:min(25vw,106px);color:var(--gold);animation:breath 2.8s ease-in-out infinite alternate}
+#loader .panorama{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#loader section{width:min(78vw,470px);text-shadow:0 2px 16px #000;position:relative}
+.load-note{position:absolute;bottom:max(8dvh,env(safe-area-inset-bottom));left:50%;width:min(76%,40em);text-align:center;transform:translateX(-50%);font-size:clamp(15px,2.2dvh,21px);letter-spacing:.018em;line-height:1.3;color:#d7c5ad;text-shadow:0 1px 6px black;animation:unveil .8s ease both}
+@media(max-height:360px){
+ #seal{max-width:72px}
+ .load-note{font-size:13px;bottom:5dvh}
+}
+#seal{margin:auto auto min(1.3rem,3.5dvh);width:min(25vw,106px);color:var(--gold);animation:breath 2.8s ease-in-out infinite alternate}
 @keyframes breath{to{opacity:.64;filter:drop-shadow(0 0 16px #e9b55b44)}}
 .load-title{font:490 clamp(19px,4vmin,38px) var(--caps);letter-spacing:.15em;text-transform:uppercase}
 .load-line{margin:26px auto 19px;height:1px;background:#e8cf9f30;position:relative;width:75%}
-.load-line i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#896943,#e9c994);transition:width .5s}
+.load-line i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#896943,#e9c994);transition:width .42s;position:relative}
+.load-line i::after{content:'';position:absolute;top:-2px;right:-2px;width:5px;height:5px;transform:rotate(45deg);background:#e9c994;box-shadow:0 0 12px #efd5a7}
 #load-state{font:400 clamp(15px,2dvh,19px) var(--serif);color:#cec3b3;letter-spacing:.04em}
 #loader button{display:block;margin:24px auto 0;padding:7px 24px;border:solid 1px #dec49577;color:#eed2a3}
 .lobby{position:absolute;width:var(--menu-w);left:max(5.6vw,env(safe-area-inset-left));top:49.4%;transform:translateY(-50%)}

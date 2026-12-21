@@ -20,12 +20,18 @@ const orig=JSON.parse(git('show','HEAD:vercel.json'))
 const {headers,...config}=JSON.parse(read(join(site,'vercel.json')))
 delete orig.headers
 assert.deepEqual(orig,config)
-assert.deepEqual(headers.map(h=>h.source),['/fourth-wing','/fourth-wing/','/fourth-wing.html','/assets/fourth-wing/:path*'])
-for(const h of headers)assert.deepEqual(h.headers,[{key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'}])
+assert.deepEqual(headers.slice(0,4).map(h=>h.source),['/fourth-wing','/fourth-wing/','/fourth-wing.html','/assets/fourth-wing/:path*'])
+for(const h of headers.slice(0,4))assert.deepEqual(h.headers,[{key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'}])
+assert.deepEqual(headers.slice(4),['packs','build'].map(dir=>({
+  source:'/assets/fourth-wing/'+dir+'/:path*',
+  headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]
+})))
 const bundle=scan(release)
 for(const src of bundle){
+  if(src.startsWith('packs/'))assert.ok(src.endsWith('-'+hash(join(release,src)).slice(0,16)+'.bin'),src)
+  if(src.startsWith('build/'))assert.match(src,/-[a-zA-Z0-9_-]{8}\.(?:css|mjs|woff2)$/)
   assert.ok(!/(secret|debug|^\.|\/\.|test|\.map$)/i.test(src),src)
-  assert.match(src,/^(?:index\.html|mark\.svg|credits\.txt|(?:rider|materials|world|drake|build|sounds)\/[a-zA-Z0-9_-]+\.(?:mjs|css|mp3|woff2|webp|bin|glb))$/)
+  assert.match(src,/^(?:index\.html|mark\.svg|credits\.txt|(?:packs|rider|materials|world|drake|build|sounds)\/[a-zA-Z0-9_-]+\.(?:mjs|css|mp3|woff2|webp|bin|glb))$/)
 }
 const map=src=>src==='index.html'?page:join(game,src)
 if(existsSync(join(site,page))||existsSync(join(site,game))){

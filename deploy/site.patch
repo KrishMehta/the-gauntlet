@@ -40,10 +40,10 @@ index c23fad5..14c2adf 100644
    if (!/\.(html|css)$/.test(path)) continue;
    const references = path.endsWith('.css')
 diff --git a/vercel.json b/vercel.json
-index 561c01d..5a2862c 100644
+index 561c01d..dfcf917 100644
 --- a/vercel.json
 +++ b/vercel.json
-@@ -5,6 +5,24 @@
+@@ -5,6 +5,32 @@
    "buildCommand": "node scripts/build.mjs",
    "outputDirectory": "dist",
    "cleanUrls": true,
@@ -63,6 +63,14 @@ index 561c01d..5a2862c 100644
 +    {
 +      "source": "/assets/fourth-wing/:path*",
 +      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
++    },
++    {
++      "source": "/assets/fourth-wing/packs/:path*",
++      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
++    },
++    {
++      "source": "/assets/fourth-wing/build/:path*",
++      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
 +    }
 +  ],
    "git": {

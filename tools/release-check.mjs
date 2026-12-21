@@ -61,11 +61,15 @@ async function check(){
        const h=res.headers()
        const robots=(h['x-robots-tag']||'').toLowerCase().split(/\s*,\s*/)
        for(const key of directives)assert.ok(robots.includes(key),route+' missing '+key)
+       if(file.startsWith('build/')||file.startsWith('packs/')){
+         assert.match(h['cache-control']||'',/\bimmutable\b/i,route)
+         assert.match(h['cache-control']||'',/\bmax-age=31536000\b/i,route)
+       }else assert.doesNotMatch(h['cache-control']||'',/\bimmutable\b/i,route)
        if(path.endsWith('.mjs'))assert.match(h['content-type'],/javascript/)
        if(path===page)assert.match(h['content-type'],/^text\/html/)
        if(path.endsWith('.css'))assert.match(h['content-type'],/^text\/css/)
        body=await res.body()
-       results[route]={code:res.status(),robots:h['x-robots-tag'],mime:h['content-type'],bytes:body.length,hash:digest(body)}
+       results[route]={code:res.status(),robots:h['x-robots-tag'],mime:h['content-type'],cache:h['cache-control'],bytes:body.length,hash:digest(body)}
        await res.dispose()
      }else body=readFileSync(join(site,path))
      assert.equal(digest(body),digest(expected),route+' differs from release')

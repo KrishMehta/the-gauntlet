@@ -3,7 +3,7 @@ import {existsSync,statSync,createReadStream,mkdirSync} from 'node:fs'
 import {resolve,extname,join} from 'node:path'
 import {chromium,webkit,firefox} from 'playwright'
 export const root=resolve('dist')
-export function host(dir=root){
+export function host(dir=root,cache=false){
   const website=existsSync(join(dir,'fourth-wing.html'))
   const server=http.createServer((req,res)=>{
     const requested=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
@@ -11,7 +11,8 @@ export function host(dir=root){
     const file=resolve(dir,path||'index.html')
     if(!file.startsWith(dir+'/')||!existsSync(file)||!statSync(file).isFile()){res.writeHead(404);return res.end()}
     const mime={'.mjs':'text/javascript','.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.woff2':'font/woff2','.svg':'image/svg+xml','.glb':'model/gltf-binary','.txt':'text/plain'}[extname(file)]
-    res.writeHead(200,{'Content-Type':(mime||'application/octet-stream')+(file.endsWith('.html')?'; charset=utf-8':''),'cache-control':'no-cache'})
+    const immutable=cache&&website&&/^assets\/fourth-wing\/(?:packs|build)\//.test(path)
+    res.writeHead(200,{'Content-Type':(mime||'application/octet-stream')+(file.endsWith('.html')?'; charset=utf-8':''),'cache-control':immutable?'public, max-age=31536000, immutable':'no-cache'})
     createReadStream(file).pipe(res)
   })
   return new Promise(done=>server.listen(0,'127.0.0.1',()=>done({url:'http://127.0.0.1:'+server.address().port+'/fourth-wing',server})))
@@ -32,7 +33,7 @@ export async function setup({channel='chrome',url,viewport={width:1440,height:90
   page.on('request',r=>requests.push(r.url()))
   if(init)await init(page)
   const go=async()=>{
-    const start=performance.now()
+    const start=performance.now(),first=requests.length
     const pending=new Set()
     if(process.env.TRACE_LOAD){
       const path=r=>new URL(r.url()).pathname
@@ -50,7 +51,7 @@ export async function setup({channel='chrome',url,viewport={width:1440,height:90
       if(process.env.TRACE_LOAD)console.log('Longest loads',await page.evaluate(()=>performance.getEntriesByType('resource').sort((a,b)=>b.duration-a.duration).slice(0,5).map(r=>[r.name.split('/').at(-1),Math.round(r.responseStart-r.startTime),Math.round(r.duration),r.encodedBodySize])))
     }finally{if(progress)clearInterval(progress)}
     await page.evaluate(()=>document.fonts.ready)
-    console.log('Ready in',Math.round(performance.now()-start),'ms;',requests.length,'requests')
+    console.log('Ready in',Math.round(performance.now()-start),'ms,',requests.slice(first).filter(u=>/^https?:/.test(u)).length,'HTTP requests')
   }
   const close=async()=>{await ctx.close();await browser.close();local?.server.close()}
   const shot=async(name,ms=0)=>{

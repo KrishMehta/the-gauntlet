@@ -1,3 +1,4 @@
+import {artBuffer} from '../art'
 import {
   Box3, BufferGeometry, Float32BufferAttribute, Group, InstancedBufferAttribute,
   InstancedBufferGeometry, Mesh, ShaderMaterial, Sphere, Uint16BufferAttribute,
@@ -21,11 +22,7 @@ function ordinate(x: number) {
   return .5 + f * Math.sinh(Math.asinh(3 * x / (880 * f)) / 3)
 }
 
-async function packed(url: string) {
-  const response = await fetch(asset(url))
-  if (!response.ok) throw new Error('The valley could not be loaded')
-  return response.arrayBuffer()
-}
+const packed=(url:string)=>artBuffer(asset(url))
 
 class Ground {
   readonly offsets: Float32Array

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { artBuffer } from '../art'
 import { partition } from './cull'
 import { TieredTextures } from '../textures'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -103,9 +104,7 @@ function gneiss(material:T.MeshStandardMaterial,schist:T.MeshStandardMaterial){
 }
 
 async function unpack(name:Scan|'pebble') {
- const resp=await fetch(content(name+'.bin'))
- if(!resp.ok)throw Error('Missing '+name+' mesh')
- const raw=await resp.arrayBuffer()
+ const raw=await artBuffer(content(name+'.bin'))
  const [count,length]=new Uint32Array(raw,0,2), extent=new Float32Array(raw,8,3)
  const data=new Int16Array(raw,24,count*8)
  const pos=new Float32Array(count*3),nrm=new Float32Array(count*3),uv=new Float32Array(count*2)

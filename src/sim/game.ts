@@ -22,6 +22,7 @@ interface Hold {deck:Surface;hand:Point;nx:number;nz:number;offset?:Offset}
 const toward=(cur:number,to:number,step:number)=>cur+clamp(to-cur,-step,step)
 const point=(p:Point)=>({x:p.x,y:p.y,z:p.z})
 const length=(x:number,z:number)=>Math.sqrt(x*x+z*z)
+const spokeRadius=WHEEL.r+.416, wheelFace=WHEEL.width*.5+.115
 export class Run{
   mode:Mode
   p:Point; v:Point={x:0,y:0,z:0}
@@ -43,6 +44,7 @@ export class Run{
   buffer=0; coyote=0; catchGrace=0
   height=0; tilt=0; gripLock=0; balance=0; slipping=0
   wall=0
+  private directionGrace=0
   hold?:Hold
   line?:Lifeline
   lineOffset?:Offset
@@ -86,7 +88,7 @@ export class Run{
     this.setState('ground');this.stateTime=this.floorTime=this.wind=this.recovery=0;this.tookOff=false
     this.sinceLanding=this.sinceRope=this.sinceGrab=10
     this.landing=this.tilt=this.balance=this.lean=this.gripLock=this.buffer=this.catchGrace=this.wall=this.slipping=this.stride=0
-    this.stamina=this.grip=1;this.coyote=.115;this.exhausted=this.sprinting=this.crouching=false
+    this.stamina=this.grip=1;this.directionGrace=0;this.coyote=.115;this.exhausted=this.sprinting=this.crouching=false
     this.lastFloor=this.floor?.deck;this.fallReason='Missed the landing'
     this.clearHold()
     this.high.reset()
@@ -121,6 +123,7 @@ export class Run{
     if(this.started)this.elapsed+=dt
     this.sinceLanding+=dt;this.sinceRope+=dt;this.sinceGrab+=dt;this.stateTime+=dt
     this.gripLock=Math.max(0,this.gripLock-dt)
+    this.directionGrace=Math.max(0,this.directionGrace-dt)
     this.buffer=input.jump?.155:Math.max(0,this.buffer-dt)
     this.catchGrace=input.grab?.14:Math.max(0,this.catchGrace-dt)
     if(this.stamina<=.02)this.exhausted=true
@@ -199,13 +202,19 @@ export class Run{
         }
       }
     }
-    if(this.buffer>0&&this.coyote>0&&!i.drop){
+    const hasInput=dx||dz
+    const takeoff=this.buffer>0&&this.coyote>0&&!i.drop
+    // From rest the arrow key or stick can land a few frames after Jump.
+    // Spend the one directed launch impulse then, with no second lift.
+    if(takeoff)this.directionGrace=!hasInput&&length(v.x-vx,v.z-vz)<.55 ? .09 : 0
+    const lateDirection=this.directionGrace>0&&this.state==='air'&&this.tookOff&&v.y>0
+    if(hasInput&&(takeoff||lateDirection)){
+      this.directionGrace=0
+      const push=Math.max(0,3.76-(v.x*dx+v.z*dz))
+      v.x+=dx*push;v.z+=dz*push
+    }
+    if(takeoff){
       this.stamina=clamp(this.stamina-.045)
-      // A directed takeoff uses the legs even from a standstill.
-      if(dx||dz){
-        const push=Math.max(0,3.76-(v.x*dx+v.z*dz))
-        v.x+=dx*push;v.z+=dz*push
-      }
       this.tookOff=true
       v.y=JUMP
       this.coyote=this.buffer=0;this.emit('jump')
@@ -214,7 +223,6 @@ export class Run{
       this.gripLock=.115
     }
     if(!floor){this.lean=damp(this.lean,0,6,dt);this.grip=clamp(this.grip+dt*.235)}
-    const hasInput=dx||dz
     if(floor){
       const traction=d?.form==='log'||d?.form==='post'?1:d?.form==='iron'?.62:hasInput?.048:0
       const wx=dx*pace+vx+this.wind*traction,wz=dz*pace+vz
@@ -304,13 +312,12 @@ export class Run{
     const inboard=WHEEL.width*.5-.398,outboard=WHEEL.width*.5+.29
     if(Math.abs(p.x)>inboard&&Math.abs(p.x)<outboard&&p.z<-30&&p.z>-39&&p.y>-.6&&p.y<8.12){
       const dz=p.z+WHEEL.s,dy=clamp(WHEEL.y,p.y+.1,p.y+(this.crouching?1.18:1.66))-WHEEL.y
-      const radius=WHEEL.r+.416
-      if(dz*dz+dy*dy<radius*radius){
+      if(dz*dz+dy*dy<spokeRadius*spokeRadius){
         if(Math.abs(prev.x)<=inboard||Math.abs(prev.x)>=outboard){
           p.x=Math.sign(p.x)*(Math.abs(prev.x)<=inboard?inboard:outboard)
           v.x=0
         }else{
-          p.z=-WHEEL.s+Math.sign(dz)*Math.sqrt(radius*radius-dy*dy)
+          p.z=-WHEEL.s+Math.sign(dz)*Math.sqrt(spokeRadius*spokeRadius-dy*dy)
           v.z=0
         }
       }
@@ -329,9 +336,9 @@ export class Run{
     }
     if(this.row===3&&p.y<CHIMNEY.top-.1&&p.y>CHIMNEY.base-2){
       const s=this.s,ax=Math.abs(p.x-CHIMNEY.x)
-      if(s>CHIMNEY.begin-.16&&s<CHIMNEY.end&&ax>CHIMNEY.half-.167&&ax<1.52){
+      if(s>CHIMNEY.begin-.16&&s<CHIMNEY.end&&ax>CHIMNEY.half-.167&&ax<CHIMNEY.outerWall){
          if(sAt(3,prev.z)<=CHIMNEY.begin-.159){p.z=zAt(3,CHIMNEY.begin-.16);v.z=0}
-         else {p.x=CHIMNEY.x+Math.sign(p.x-CHIMNEY.x)*(ax>.98?1.52:CHIMNEY.half-.167);v.x=0}
+         else {p.x=CHIMNEY.x+Math.sign(p.x-CHIMNEY.x)*(ax>.98?CHIMNEY.outerWall:CHIMNEY.half-.167);v.x=0}
       }
     }
     if(this.row===4&&p.y>=RAMP.y-.12&&p.y<FLIGHTS[4].end&&this.state==='air'&&Math.abs(p.x-lane(4))<RAMP.width*.5&&this.s>RAMP.begin){
@@ -362,7 +369,7 @@ export class Run{
     }
   }
   private throughWall(deck:Surface){
-    if(deck.id!=='wheelExit'||Math.abs(this.p.x)>WHEEL.width/2+.115)return false
+    if(deck.id!=='wheelExit'||Math.abs(this.p.x)>wheelFace)return false
     const side=wheelS(-1,this.p.y)
     return -this.p.z<side&&this.p.y>.37&&wheelClearance(-1,this.p.y,this.time)<0
   }
@@ -422,6 +429,9 @@ export class Run{
       const dip=y-this.p.y
       if(d<.035||d>best||dip<.04||dip>2.31||deck===this.lastFloor&&this.stateTime<.25)continue
       if(dip<.35&&d>.48)continue
+      // The outer ring blocks an inward arm reach until the shoulders have
+      // passed its rim. A line hanging on the outside remains accessible.
+      if(deck.id==='wheelExit'&&Math.abs(this.p.x)>wheelFace&&-this.p.z<WHEEL.s+spokeRadius)continue
       if(this.throughWall(deck)||deck.row>this.row&&this.lastFloor?.form!=='stairs')continue
       // A missed jump may be saved with the hands. Merely walking off one
       // pillar cannot turn each higher stone into a hands-free ladder.

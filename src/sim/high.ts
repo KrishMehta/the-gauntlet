@@ -27,7 +27,7 @@ export class HighPath {
           r.rescue(sideLine)
           return true
         }
-        if(Math.abs(r.p.x-C.x)<(r.s<C.begin+.03?.83:.512)){
+        if(Math.abs(r.p.x-C.x)<(r.s<C.begin+.03?C.braceReach:.512)){
           r.reach(getDeck('chimneyBase'))
           r.setState('brace');r.floor=undefined
           r.coyote=0;r.v.x=r.v.z=0;r.yaw=PI;r.tilt=0

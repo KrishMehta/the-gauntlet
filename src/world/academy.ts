@@ -1,3 +1,4 @@
+import {artBuffer} from '../art'
 import {
   BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial,
   Uint8BufferAttribute
@@ -80,10 +81,7 @@ export async function academy(weatherTime:{value:number},quality:number) {
   const group = new Group()
   group.name = 'The citadel'
   const [{facades,chimneys},stonework] = await Promise.all([
-    fetch(asset('academy.bin')).then(async response => {
-      if (!response.ok) throw new Error('The academy could not be loaded')
-      return decode(gunzipSync(new Uint8Array(await response.arrayBuffer())))
-    }),
+    artBuffer(asset('academy.bin')).then(data=>decode(gunzipSync(new Uint8Array(data)))),
     sampler.loadAsync(asset('stonework.webp'))
   ])
   stonework.anisotropy = 4

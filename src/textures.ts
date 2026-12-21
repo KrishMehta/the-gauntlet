@@ -1,4 +1,5 @@
-import { Loader, TextureLoader, type Texture } from 'three'
+import {ArtSampler} from './art'
+import { Loader, type Texture } from 'three'
 
 /** Widths of prefiltered Low maps. tools/compact.mjs reads this same list. */
 export const lowWidths: Record<string, number> = {
@@ -23,7 +24,7 @@ type Entry = {texture: Texture; low: boolean; pending: boolean}
 /** Keep texture identities stable across changes. Many meshes, uniforms and
  * cloned materials point to each of these textures. */
 export class TieredTextures extends Loader<Texture> {
-  private readonly sampler = new TextureLoader()
+  private readonly sampler = new ArtSampler()
   private readonly requests = new Map<string, Promise<Texture>>()
   private readonly entries = new Map<string, Entry>()
   private low: boolean

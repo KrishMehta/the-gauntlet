@@ -1,6 +1,13 @@
 import { defineConfig } from 'vite'
 
-export default defineConfig(({mode})=>({
+import {artPlugin,assembleArt} from './tools/art-pack.mjs'
+
+export default defineConfig(({mode})=>{
+ const art=mode==='website'?assembleArt():null
+ return {
+  publicDir:art?false:'public',
+  plugins:art?[artPlugin(art)]:[],
+  define:{__ART_PACKS__:JSON.stringify(art?.index??[])},
   base: mode==='website'?'/assets/fourth-wing/':'/fourth-wing/',
   build: {
     outDir: mode==='website'?'.work/release':'dist',
@@ -16,4 +23,5 @@ export default defineConfig(({mode})=>({
     }}
   },
   server: {host:'127.0.0.1'},
-}))
+ }
+})

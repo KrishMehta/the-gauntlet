@@ -1,3 +1,4 @@
+import {ArtSampler,artBuffer} from '../art'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
@@ -23,6 +24,7 @@ const library = new Map<string, Promise<THREE.Group>>()
 const textures = new Map<string, THREE.Texture>()
 const leather = new TieredTextures(2, url => url.replace(/hide(-[nr])?\.webp$/, 'hide$1-low.webp'), true)
 const manager = new THREE.LoadingManager().addHandler(/^hide(?:-[nr])?(?:-low)?\.webp$/, leather)
+manager.addHandler(/\.webp$/, new ArtSampler())
 const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
 const path = import.meta.env.BASE_URL + 'rider/'
 
@@ -33,10 +35,18 @@ export function setRiderTextureQuality(quality: number) {
 function asset(name: string): Promise<THREE.Group> {
   let promise = library.get(name)
   if (!promise) {
-    promise = loader.loadAsync(path + name + '.glb').then(({ scene }) => {
+    promise = artBuffer(path + name + '.glb').then(raw=>loader.parseAsync(raw,path)).then(({ scene }) => {
+      const costume = name.startsWith('uniform-')
       scene.traverse(node => {
         if (!(node instanceof THREE.SkinnedMesh)) return
         const material = node.material as THREE.MeshStandardMaterial
+        // GLTFLoader can resolve a scene after a failed image request. Both
+        // detail levels need these maps, so reject before caching a bare mesh.
+        const needsNormal = costume || node.name === 'Face' || node.name === 'Hair'
+        if (!material.map || (needsNormal && !material.normalMap) ||
+            (costume && (!material.roughnessMap || !material.metalnessMap))) {
+          throw new Error('Missing rider texture for ' + name + '/' + node.name)
+        }
         // The two cuts use one atlas and the six portraits share several
         // charts. GLTFLoader's cache ends at each file, so intern these
         // textures across files before the renderer allocates GPU storage.

@@ -1,3 +1,4 @@
+import {trackArt} from './art'
 import * as T from 'three'
 import {Effects} from './scene/effects'
 import {Eyrie} from './drake'
@@ -88,7 +89,7 @@ export class Game{
    this.renderer.localClippingEnabled=true
    this.grade=new Grade(this.renderer)
    this.ui=new Interface(this.journal,{
-     start:(m,n)=>this.start(m,n),view:(s,prev)=>this.view(s,prev),select:n=>void this.select(n),
+     start:(m,n)=>this.start(m,n),view:(s,prev)=>this.view(s,prev),select:n=>this.select(n),
      apply:k=>this.apply(k),resume:()=>this.resume(),retry:()=>this.retry(),
      sfx:s=>this.sound.cue(s),skip:()=>this.finish(),error:msg=>this.hud.note(msg)
    })
@@ -108,10 +109,11 @@ export class Game{
    this.riderIndex=this.settings.preset
    setRiderTextureQuality(this.quality)
    const font=document.fonts.load('500 36px "Cinzel Variable"')
+   trackArt(fraction=>load(.1+.53*fraction))
    const [stage,rider,dragons]=await Promise.all([
      createStage(this.renderer,this.quality,value=>load(.1+.75*value,value>.7?'Rigging the course':undefined)),
      createRider(this.riderIndex),Eyrie.create(),font
-   ])
+   ]).finally(()=>trackArt())
    this.stage=stage;this.rider=rider;this.sound.prepare()
    this.dragons=dragons;stage.scene.add(dragons.root)
    this.rigging=new Rigging(stage.scene,stage.kit)
@@ -134,12 +136,13 @@ export class Game{
    this.ui.show('home')
    this.scene(1/60)
    this.grade.render(stage.scene,this.lens.camera,this.quality)
+   if(this.renderer.getContext().isContextLost())return
    load(1,'The pass is open')
    this.started=true
    requestAnimationFrame(this.loop)
    const loader=$('loader')
    loader.classList.add('done')
-   setTimeout(()=>{loader.hidden=true},720)
+   setTimeout(()=>{if(loader.classList.contains('done'))loader.hidden=true},720)
  }
  async loadCadets(){
    const token=++this.cadetToken
@@ -161,19 +164,16 @@ export class Game{
  }
  async select(index:number){
    const token=++this.changeToken
-   if(index===this.riderIndex)return
+   if(index===this.riderIndex)return true
    try{
      const rider=await createRider(index)
-     if(token!==this.changeToken){rider.dispose();return}
+     if(token!==this.changeToken){rider.dispose();return false}
      this.rider.dispose();this.rider=rider;this.riderIndex=index
      this.stage.scene.add(rider.group)
      this.costume()
      void this.loadCadets()
-   }catch{
-     this.ui.selection=this.riderIndex
-     this.journal.data.settings.preset=this.riderIndex
-     this.journal.save();this.ui.render()
-   }
+     return true
+   }catch{return false}
  }
  costume(){
    void this.rider?.setLowCostume(!this.menu&&this.quality===0).catch(()=>{/* Full costume remains available if the lighter one cannot load. */})
@@ -241,7 +241,11 @@ export class Game{
    const token=++this.ghostToken,run=this.run
    this.ghost?.dispose();this.ghost=undefined
    if(run.mode!=='trial'||!this.settings.ghost||!this.fastest.load(this.journal.data.stats.trial.best))return
-   const g=await createRider(this.fastest.preset,true)
+   const g=await createRider(this.fastest.preset,true).catch(()=>undefined)
+   if(!g){
+     if(token===this.ghostToken&&run===this.run)this.hud.note('Ghost unavailable','Time Trial')
+     return
+   }
    if(token!==this.ghostToken||run!==this.run||!this.settings.ghost){g.dispose();return}
    this.ghost=g;g.setGhost(true);this.stage.scene.add(g.group)
  }

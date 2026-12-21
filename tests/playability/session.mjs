@@ -17,6 +17,7 @@ const snapshot=async name=>{if(process.env.SNAP!=='0')await shot(label+'-'+name,
 async function open(act,want){
   await wait(315)
   await click(page,act)
+  if(act==='choose')await page.locator('body[data-screen=home]').waitFor({timeout:65000})
   assert.equal(await screen(),want,act)
 }
 async function reload(){

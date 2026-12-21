@@ -1,3 +1,4 @@
+import {artBuffer} from '../art'
 import {
   BufferGeometry, Float32BufferAttribute, Mesh, ShaderMaterial, Uint16BufferAttribute,
   type Texture
@@ -37,9 +38,8 @@ function sector(field: Int16Array, index: number, step: number) {
 export async function alpineRange(weatherTime: {value:number}, quality: number, stone:Promise<Texture>) {
   const mapName = (q: number, i: number) => asset((q > 1 ? 'peak' : 'ridge') + i + '.webp')
   const [field, cliff, ...textures] = await Promise.all([
-    fetch(asset('relief.bin')).then(async response => {
-      if (!response.ok) throw new Error('Alpine relief failed to load')
-      const grid = new Int16Array(await response.arrayBuffer())
+    artBuffer(asset('relief.bin')).then(data => {
+      const grid = new Int16Array(data)
       if (grid.length !== rows * columns * sectors) throw new Error('Invalid alpine relief')
       return grid
     }),

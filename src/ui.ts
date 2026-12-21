@@ -10,7 +10,7 @@ export type Screen='home'|'practice'|'settings'|'help'|'credits'|'riders'|'stats
 interface Hooks {
   start:(mode:Mode,cp:number)=>void
   view:(screen:Screen,prev:Screen)=>void
-  select:(preset:number)=>void
+  select:(preset:number)=>Promise<boolean>
   apply:(key:keyof Settings)=>void
   resume:()=>void
   retry:()=>void
@@ -39,6 +39,8 @@ export class Interface{
   stack:Screen[]=[]
   device:Device='keys'
   selection=0
+  private loadingRider?:Promise<boolean>
+  private riderFailed=false
   run?:Run
   best=false
   autoQuality=2
@@ -160,7 +162,11 @@ export class Interface{
     if(this.screen==='paused'){this.hooks.resume();return}
     if(this.screen==='cinema'){this.hooks.skip();return}
     if(this.screen==='play'||this.screen==='home')return
-    if(this.screen==='riders')this.hooks.select(this.journal.data.settings.preset)
+    if(this.screen==='riders'){
+      this.loadingRider=undefined
+      this.riderFailed=false
+      void this.hooks.select(this.journal.data.settings.preset)
+    }
     this.hooks.sfx('back')
     this.show(this.stack.pop()??'home')
   }
@@ -195,18 +201,36 @@ export class Interface{
         this.show('riders',true);return
       case 'next':case 'prev':
         this.selection=(this.selection+(action==='next'?1:-1)+presets.length)%presets.length;this.preview();return
-      case 'choose':
-        this.journal.data.settings.preset=this.selection
-        this.journal.save();this.hooks.select(this.selection)
-        this.show('home');return
+      case 'choose':void this.choose();return
       case 'skip':this.hooks.skip();return
       case 'tips':case 'buttons':this.helpTab=action==='tips'?1:0;this.render();return
       case 'help':this.helpTab=0;this.show(action,true);return
       case 'stats':case 'settings':case 'practice':case 'credits':this.show(action,true);return
     }
   }
+  private async choose(){
+    if(this.riderFailed)this.preview()
+    const choice=this.selection
+    // A quick confirmation during loading stays on the picker until the
+    // complete model can be shown. Back or a new choice cancels the request.
+    if(this.loadingRider&&!(await this.loadingRider))return
+    if(this.screen!=='riders'||choice!==this.selection)return
+    this.journal.data.settings.preset=choice
+    this.journal.save()
+    this.show('home')
+  }
   private preview(){
-    this.hooks.select(this.selection)
+    const pending=this.loadingRider=this.hooks.select(this.selection)
+    const label=$('screen').querySelector<HTMLElement>('[data-act=choose] span')!
+    this.riderFailed=false
+    label.textContent='Loading rider'
+    pending.then(ok=>{
+      if(pending!==this.loadingRider||this.screen!=='riders')return
+      this.loadingRider=undefined
+      this.riderFailed=!ok
+      if(!ok)$('rider-count').textContent='Could not load'
+      label.textContent=ok?'Select rider':'Try again'
+    })
     $('rider-name').textContent=presets[this.selection].name
     $('rider-count').textContent='0'+(this.selection+1)+' / 0'+presets.length
     $('screen').querySelectorAll('.pips button').forEach((b,n)=>b.classList.toggle('current',n===this.selection))
@@ -256,7 +280,7 @@ export class Interface{
   }
   private riders(){
     return this.panel('Choose rider','First-year cadets',`
-    <div class="rider"> <div id="rider-count">0${this.selection+1} / 0${presets.length}</div>
+    <div class="rider"> <div id="rider-count" aria-live="polite">0${this.selection+1} / 0${presets.length}</div>
       <div class="choose-row">${utility('prev','back','Previous rider')}<h3 id="rider-name">${presets[this.selection].name}</h3>${utility('next','back','Next rider')}</div>
       <div class="pips">${presets.map((p,i)=>`<button class="${i===this.selection?'current':''}" data-act="rider-${i}" aria-label="${p.name}"></button>`).join('')}</div>
       ${button('choose','Select rider','primary')}

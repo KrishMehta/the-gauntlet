@@ -29,7 +29,7 @@ await page.addInitScript(()=>{
 try{
  await page.goto(local.url+'#no-gl')
  await failure(/WebGL 2/)
- assert.equal(requests.filter(s=>/\/(rider|world|materials|sounds)\//.test(s)).length,0)
+ assert.equal(requests.filter(s=>/\/(rider|world|materials|sounds|packs)\//.test(s)).length,0)
  assert.deepEqual(errors,[])
  console.log('PASS no WebGL gives a retry and skips 3D assets')
  await page.goto('about:blank')
@@ -54,7 +54,7 @@ try{
  assert.equal(glStatus,0)
  console.log('PASS movement with audio, float color attachments and storage unavailable')
  await page.goto('about:blank')
- await page.route('**/world/academy.bin',route=>route.abort('failed'),{times:1})
+ await page.route(/\/(?:world\/academy\.bin|packs\/terrain-[a-f0-9]+\.bin)$/,route=>route.abort('failed'),{times:requests.some(url=>url.includes('/packs/'))?2:1})
  await page.goto(local.url)
  const retry=await failure(/could not load/)
  assert.ok(errors.some(e=>e.includes('Could not enter the pass')))

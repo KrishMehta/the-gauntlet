@@ -235,7 +235,7 @@ for(let n=0;n<7;n++){
  const post=section('post'+n,3,'post','wood',s-POST_R,s+POST_R,3.14,y,0,y,n)
  if(n===2||n===5)rope(post,s,n===2?6.36:7.38)
 }
-export const CHIMNEY={begin:20.27,end:23.56,x:lane(3),half:.655,base:30.46,top:39.1,ropeOffset:1.89}
+export const CHIMNEY={begin:20.27,end:23.56,x:lane(3),half:.655,base:30.46,top:39.1,ropeOffset:1.89,braceReach:.83,outerWall:1.52}
 const refuge=section('chimneyBase',3,'deck','stone',15.82,CHIMNEY.end,4.99,CHIMNEY.base)
 save(refuge,'Chimney',17.62)
 rope(refuge,16.38)

@@ -1,3 +1,4 @@
+import {ArtSampler} from '../art'
 import * as T from 'three'
 import {V} from '../scene/kit'
 import {TAU, clamp, mix} from '../sim/course'
@@ -130,7 +131,7 @@ export class Armature{
 }
 
 export async function paints(detailed:boolean):Promise<Art>{
- const loader=new T.TextureLoader()
+ const loader=new ArtSampler()
  const channel=async(name:string,normal:boolean)=>{
    const tex=await loader.loadAsync(import.meta.env.BASE_URL+'drake/'+name+(normal?'-n':'')+'.webp')
    tex.wrapS=tex.wrapT=T.RepeatWrapping

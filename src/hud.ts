@@ -1,5 +1,5 @@
 import { $ } from './ui'
-import { numerals,saves,clamp,wrap,wheelTurn,wheelClearance,WHEEL } from './sim/course'
+import { numerals,saves,clamp,wrap,wheelTurn,wheelClearance,WHEEL,CHIMNEY } from './sim/course'
 import type { Run } from './sim/game'
 import { clock,type Settings,type Result,modeNames } from './progress'
 import type { Device } from './input'
@@ -70,14 +70,30 @@ export class Hud{
        }
        if(run.floor?.deck.id===first)return k('jump')+' Jump just before the edge &nbsp; · &nbsp; Normal pace'
        if(lastFloor?.id===final&&state==='air')return k('grab')+' '+catchAction
-       if(run.floor&&run.speed<.6)return k('forward')+' + '+k('jump')+' Jump forward'
+       if(run.floor&&Math.hypot(run.v.x-run.floor.vx,run.v.z-run.floor.vz)<.6){
+         return k('forward')+' + '+k('jump')+' Jump forward &nbsp; '+k('grab')+' '+catchAction
+       }
        return device==='touch'?k('jump')+' Tap as you land &nbsp; · &nbsp; Let go of stick to stop':k('jump')+' Jump as you land &nbsp; · &nbsp; Release '+k('forward')+' to stop'
     }
     if(row===2&&s<38.82)return rhythm(true)
     if(row===3){
        if(state==='brace')return device==='touch'?'Hold forward and tap '+k('jump')+' repeatedly':'Hold '+k('forward')+' &nbsp; · &nbsp; Alternate '+k('left')+' '+k('right')+' or tap '+k('jump')+' repeatedly'
        if(s<15.76)return k('sprint')+(device==='touch'?sprinting?' Keep on across the gaps':' Tap to cross the gaps':' Sprint over the gaps')
-       if(s<23.58)return run.p.x>-19.39?gripCue('catch the rope')+' &nbsp; +30s':gripCue(touch?'brace':'brace between the walls')
+       if(s<CHIMNEY.end&&run.p.y<CHIMNEY.top-.5){
+          // From this ascent the outside of the mountain is on the left.
+          const side=run.p.x-CHIMNEY.x
+          if(s>=CHIMNEY.begin-.48&&Math.abs(side)>=CHIMNEY.braceReach){
+            if(side>=CHIMNEY.outerWall){
+              if(s<CHIMNEY.end-1.6)return k('forward')+' Approach the rope &nbsp; +30s'
+              return gripCue('catch the rope')+' &nbsp; +30s'
+            }
+            if(side<0&&s>CHIMNEY.begin-.15)return 'Back up and move left to the gap'
+            if(side>1.2)return k('left')+' Move left toward the rope &nbsp; +30s'
+            return side>0?k('right')+' Move right to the gap':k('left')+' Move left to the gap'
+          }
+          if(side>1.31)return k('forward')+' Approach the rope &nbsp; +30s'
+          return gripCue(touch?'brace':'brace between the walls')
+       }
     }
     if(row===4){
        if(state==='dagger')return k('forward')+' Pull on the blade &nbsp; '+k('jump')+' Leap &nbsp; '+gripCue('catch')
@@ -113,7 +129,11 @@ export class Hud{
         if(s<WHEEL.mark-.29&&v<.68)return 'Step up to the gold strip'
         if(s<WHEEL.mark-.29&&projected<WHEEL.mark+.15)return 'Stop at the gold strip'
         if(v>1.21&&s<35.87)return 'Stop here'
-        return a>1.77&&a<2.47?k('jump')+' Jump forward through the gap':'Wait for the gap to swing down'
+        if(a>1.77&&a<2.47){
+          return touch?k('jump')+' Jump forward &nbsp; '+k('grab')+' '+catchAction:
+            k('forward')+' + '+k('jump')+' Jump forward &nbsp; '+k('grab')+' Hold to catch'
+        }
+        return 'Wait for the gap to swing down'
       }
     }
     return ''

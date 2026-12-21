@@ -1,9 +1,10 @@
+import {ArtSampler} from '../art'
 import {
-  BackSide, BoxGeometry, Mesh, RepeatWrapping, ShaderMaterial, TextureLoader, type Texture
+  BackSide, BoxGeometry, Mesh, RepeatWrapping, ShaderMaterial, type Texture
 } from 'three'
 
 export const asset = (name: string) => import.meta.env.BASE_URL + 'world/' + name
-export const sampler = new TextureLoader()
+export const sampler = new ArtSampler()
 
 export const atmosphere = /* glsl */ `
   const vec3 sun = normalize(vec3(.76, .233, -.54));

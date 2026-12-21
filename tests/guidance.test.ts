@@ -109,3 +109,73 @@ test('a lit Hand control stays on at the chimney, and the off state gets a tap c
  assert.match(hud.prompt(r,'touch',true),/Keep on to brace/)
  assert.match(hud.prompt(r,'touch',false),/Tap to brace/)
 })
+
+test('misaligned chimney approaches give the correct side step before asking for a grip',()=>{
+ for(const [sidestep,dir] of [[36,1],[52,-1]] as const){
+   const r=new Run('practice',7)
+   const walk=(right=0)=>r.tick({...neutral(),yaw:r.facing,forward:1,right,grab:true})
+   for(let i=0;i<180;i++)walk(i<sidestep?-1:0)
+   assert.equal(r.floor?.deck.id,'chimneyBase')
+   for(const device of ['keys','touch','pad'] as const){
+     const cue=hud.prompt(r,device,true)
+     assert.match(cue,dir>0?/Move right to the gap/:/Move left toward the rope/)
+     assert.doesNotMatch(cue,/catch the rope|brace/i)
+   }
+   for(let t=0;t<210&&r.state==='ground';t++)walk(t<16?dir:0)
+   assert.equal(r.state,dir>0?'brace':'rope')
+   assert.equal(r.penalties,dir>0?0:30)
+ }
+})
+
+test('a two-handed wheel jump tolerates the stick arriving a few frames after Jump',()=>{
+ for(const lag of [0,1,4,8,10])for(let phase=0;phase<590;phase+=29)for(const reaction of [16,26,36]){
+   const r=new Run('practice',2)
+   for(let n=0;n<phase;n++)next(r,0)
+   let stop=-1,go=-1
+   for(let t=0;t<1400&&!reached(r,'wheelExit')&&r.state!=='dead';t++){
+     if(t%4===0){
+       const cue=hint(r)
+       if(stop<0&&cue==='Stop here')stop=t+26
+       if(stop>=0&&go<0&&cue.includes('Jump forward')){
+         assert.match(cue,/W \+ Space .* E Hold to catch/)
+         go=t+reaction
+       }
+     }
+     const forward=stop<0||t<stop||go>=0&&t>=go+lag
+     next(r,forward?1:0,go===t)
+   }
+   assert.equal(r.floor?.deck.id,'wheelExit',JSON.stringify({lag,phase,reaction}))
+   assert.equal(r.events.filter(e=>e.kind==='jump').length,1)
+ }
+})
+
+test('direction grace allows one horizontal push from rest and cannot change jump height',()=>{
+ for(const lag of [0,1,4,8,10,14,90]){
+   const r=new Run('practice'),vertical=new Run('practice')
+   for(let t=0;t<50;t++){
+     next(r,t===lag?1:t===lag+1?-1:0,t===0)
+     next(vertical,0,t===0)
+     assert.equal(r.p.y,vertical.p.y)
+     if(t===lag&&lag<=10)assert.ok(-r.v.z>3.7)
+     if(t===lag+1&&lag<=10)assert.ok(-r.v.z>3.3)
+   }
+   if(lag>10)assert.ok(Math.abs(r.p.z-vertical.p.z)<.01)
+ }
+})
+
+test('a stop on moving iron uses deck-relative speed for the following takeoff',()=>{
+ for(const cp of [1,5])for(let phase=0;phase<720;phase+=30)for(const lag of [1,4,8,10]){
+   const r=new Run('practice',cp)
+   for(let t=0;t<phase;t++)next(r,0)
+   const first=cp===1?'pillar0':'iron0',second=cp===1?'pillar1':'iron1'
+   const edge=getDeck(cp===1?'quarry':'ironBase').b
+   let launch=-1,leapt=false
+   for(let t=0;t<500&&r.floor?.deck.id!==second&&r.state!=='dead';t++){
+     if(r.floor?.deck.id===first&&launch<0)launch=t+26
+     let jump=t===launch
+     if(!leapt&&r.s>=edge-.85)jump=leapt=true
+     next(r,launch<0||t>=launch+lag?1:0,jump)
+   }
+   assert.equal(r.floor?.deck.id,second,JSON.stringify({lag,phase,cp}))
+ }
+})
