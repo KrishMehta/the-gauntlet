@@ -11,6 +11,7 @@
     "test:assets": "node --test tests/world/assets.test.mjs tests/rider/assets.mjs",
     "test:inputs": "node tests/playability/inputs.mjs",
     "test:roster": "node --import tsx tests/playability/roster.mjs",
+    "test:dragons": "node --import tsx tests/playability/dragons.mjs",
     "test:course": "node --import tsx tests/playability/summit.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --import tsx --test tests/*.test.ts"

@@ -1,7 +1,10 @@
 import * as T from 'three'
 import {V,A,random} from './kit'
 import {landing} from './field'
-import {clamp,TAU,ease,type Point} from '../sim/course'
+import type {Eyrie} from '../drake'
+import type {Beast} from '../drake/anatomy'
+import {breathPoint} from '../drake/crown'
+import {clamp,PI,TAU,ease,type Point} from '../sim/course'
 import type {Run} from '../sim/game'
 
 // Camera-facing quads keep smoke, flying grit and flame edges soft without
@@ -107,7 +110,7 @@ class Sprays{
  }
 }
 
-const origin=V(),q=new T.Quaternion(),matrix=new T.Matrix4(),scale=V(),axis=V(.55,.621,.49).normalize()
+const origin=V(),axisX=V(1,0,0),q=new T.Quaternion(),matrix=new T.Matrix4(),scale=V(),axis=V(.55,.621,.49).normalize()
 type Gravel={x:number;y:number;z:number;vx:number;vy:number;vz:number;size:number;age:number;spin:number;ground?:number}
 type Puff={x:number;y:number;z:number;age:number;phase:number;size:number}
 const sq=(n:number)=>n*n
@@ -124,6 +127,8 @@ export class Effects{
  sources:Point[]
  fire:T.PointLight
  contact:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+ private hatchling:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+ private paws:T.InstancedMesh<T.PlaneGeometry,T.MeshBasicMaterial>
  private vapour:{p:T.Vector3,v:T.Vector3,age:number,life:number,seed:number,spark:boolean}[]=[]
  private exhaustClock=0
  history=-1
@@ -146,7 +151,12 @@ export class Effects{
    this.contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x0c0805,map:soft,transparent:true,depthWrite:false}))
    this.contact.rotation.x=-A
    this.contact.position.set(landing.x,landing.y+.016,landing.z)
-   this.group.add(this.contact)
+   this.hatchling=this.contact.clone()
+   this.hatchling.material=this.contact.material.clone()
+   this.paws=new T.InstancedMesh(this.contact.geometry,this.contact.material.clone(),8)
+   this.paws.frustumCulled=false
+   this.paws.material.opacity=.978
+   this.group.add(this.contact,this.hatchling,this.paws)
    scene.add(this.group)
  }
  start(){
@@ -194,6 +204,46 @@ export class Effects{
    }
    if(dist===100)this.fire.intensity=0
  }
+ // The same soft contact under the cadet also anchors the talons between
+ // shadow-map texels. Sample the actual feet during the impact squash.
+ private grounding(t:number,dragons:Eyrie){
+    this.paws.count=0
+    this.hatchling.visible=false
+    this.paws.visible=t>=5.8
+    if(!this.paws.visible)return
+    q.setFromAxisAngle(axisX,-A)
+    const anchor=(d:Beast)=>{
+      d.group.updateMatrixWorld(true)
+      for(const limb of d.limbs){
+        origin.set(0,0,.343).applyMatrix4(d.bones[limb.paw].matrixWorld)
+        if(origin.y>landing.y+.455*d.spec.scale)continue
+        const w=d.spec.scale*d.spec.bulk**.67
+        origin.y=landing.y+.037
+        scale.set(2.38*w,2.89*w,1)
+        this.paws.setMatrixAt(this.paws.count++,matrix.compose(origin,q,scale))
+      }
+    }
+    anchor(dragons.sentinel)
+    if(dragons.companion&&t>6.42){
+       const baby=dragons.companion,a=ease((t-6.42)/.71)
+       this.hatchling.visible=true
+       this.hatchling.position.copy(baby.group.position)
+       this.hatchling.position.y=landing.y+.033
+       this.hatchling.scale.set(4.12-a,5,1)
+       this.hatchling.material.opacity=.85*a
+       anchor(baby)
+       const {x,z}=baby.group.position
+       if(t>=7.12&&t<7.41&&this.history<7.12)this.addGrit(x,landing.y+.05,z,13,2.41,landing.y+.044)
+       for(let j=0;j<23;j++){
+         const [u,v,w,h]=this.dustAt[j+165]
+         const f=(t-7.06-.21*v)/(.96+w)
+         if(f<=0||f>=1)continue
+         const r=.55+f*(2.3+1.45*h),a=TAU*u,size=.53+.69*f
+         this.plume.put(x+Math.sin(a)*r,landing.y+.1+.47*f,z+Math.cos(a)*r,size,size*.56,.226*Math.sin(PI*f),v*33,.77,.62,.38)
+       }
+    }
+    this.paws.instanceMatrix.needsUpdate=true
+ }
  private shock(t:number){
     this.contact.visible=t>4.44
     if(t<4.44||t>11){if(t>11)this.contact.material.opacity=.83;return}
@@ -215,13 +265,14 @@ export class Effects{
        const high=.217+(.4+2.6*h)*f**.67
        this.plume.put(x+Math.sin(angle)*radius+f*2.66,y+high,z+Math.cos(angle)*radius,size*1.41,size*.843,alpha,u*94.3,.538+.23*u,.376+.24*u,.249+.19*u)
     }
-    if(t>=5.981&&this.history<5.981){
+    if(t>=5.981&&t<6.29&&this.history<5.981){
        for(const i of [-1,1])for(const k of [-1,1])this.addGrit(x+i*1.86,y+.18,z+k*2.48,21,6.95,y+.072)
     }
  }
  /** The jet starts in animated skull space and detaches into the wind. */
- private breath(dt:number,t:number,head:T.Bone){
+ private breath(dt:number,t:number,dragon:Beast,cam:T.Camera){
    if(t<7.36)return
+   const head=dragon.bones[dragon.head]
    const roar=ease((t-7.41)/.32)*(1-ease((t-8.4)/.52))
    const steam=ease((t-9.63)/.45)*Math.max(0,Math.sin((t-9.75)*1.947))**1.3
    this.exhaustClock+=dt*(85*roar+29*steam)
@@ -230,7 +281,8 @@ export class Effects{
    while(this.exhaustClock>=1){
      this.exhaustClock--
      const side=rand()<.5?-1:1,spark=roar>.2&&rand()>.28
-     const p=spark?V((rand()-.5)*.5,-.77,2.3):V(.413*side,-.06,2.55)
+     const p=V(...breathPoint(dragon.spec,side,spark))
+     if(spark)p.x+=(rand()-.5)*.43
      p.applyMatrix4(head.matrixWorld)
      const v=V(side*(spark?.068:.372)+(rand()-.5)*.28,spark?-.112+rand()*.18:.278+rand()*.24,1)
      v.transformDirection(head.matrixWorld).multiplyScalar((spark?4.9:2.16)*(.51+rand()))
@@ -250,15 +302,18 @@ export class Effects{
         this.motes.put(p.x,p.y,p.z,sz,sz*1.24,alpha,a.seed,5.7,1.3,.04)
       }else{
         const sz=.168+.387*a.seed+1.17*f
-        this.plume.put(p.x,p.y,p.z,sz,sz*1.29,.043*alpha,a.seed*51.3,.613,.634,.663)
+        // Let the mist disperse at the lens during an intimate close-up.
+        const opacity=.009+.034*ease((p.distanceTo(cam.position)-4.69)/4.69)
+        this.plume.put(p.x,p.y,p.z,sz,sz*1.29,opacity*alpha,a.seed*51.3,.613,.634,.663)
       }
    }
  }
- update(dt:number,t:number,cam:T.Camera,run:Run,menu:boolean,qLevel:number,cinema:number,head?:T.Bone){
+ update(dt:number,t:number,cam:T.Camera,run:Run,menu:boolean,qLevel:number,cinema:number,dragons:Eyrie){
    const win=run.state==='won'&&!menu
    this.braziers(cam,t,qLevel)
    this.shock(win?cinema:-1)
-   if(win&&head)this.breath(dt,cinema,head)
+   this.grounding(win?cinema:-1,dragons)
+   if(win)this.breath(dt,cinema,dragons.sentinel,cam)
    this.history=win?cinema:-1
    const p=cam.position
    const count=[110,220,325,410][qLevel]

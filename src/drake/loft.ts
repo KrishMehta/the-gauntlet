@@ -140,17 +140,64 @@ export async function paints(detailed:boolean):Promise<Art>{
    return tex
  }
  const [scale,relief,wing,ribs]=await Promise.all([channel('scales',false),channel('scales',true),channel('membrane',false),channel('membrane',true)])
- const hide=new T.MeshStandardMaterial({map:scale,normalMap:relief,vertexColors:true,roughness:.48,metalness:.23,normalScale:new T.Vector2(.89,.89)})
- const horn=new T.MeshStandardMaterial({map:wing,normalMap:ribs,vertexColors:true,roughness:.49,metalness:.19,normalScale:new T.Vector2(.46,.46)})
- const sail=new T.MeshStandardMaterial({map:wing,normalMap:ribs,vertexColors:true,roughness:.74,metalness:.06,side:T.DoubleSide,normalScale:new T.Vector2(.66,.66)})
+ const hide=new T.MeshStandardMaterial({map:scale,normalMap:relief,vertexColors:true,roughness:.366,metalness:.176,normalScale:new T.Vector2(1.01,1.01)})
+ const horn=new T.MeshStandardMaterial({map:wing,normalMap:ribs,vertexColors:true,roughness:.372,metalness:.133,normalScale:new T.Vector2(.351,.351)})
+ const sail=new T.MeshStandardMaterial({map:wing,normalMap:ribs,vertexColors:true,roughness:.623,metalness:.02,side:T.DoubleSide,normalScale:new T.Vector2(.66,.66)})
  const fire=new T.MeshBasicMaterial({vertexColors:true})
- // The underside of the wing transmits evening light between the tendons.
- sail.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-     float transmission=pow(max(0.,-dot(normal,normalize(mat3(viewMatrix)*vec3(.76,.233,-.54)))),1.5);
-     outgoingLight+=diffuseColor.rgb*(.056+1.34*transmission)*vec3(1.,.716,.453);
-     #include <opaque_fragment>
-   `)
+ // Scale tips reflect the sky while pigment and roughness collect in the
+ // furrows. Sample in bind space to keep the mottling fixed on flexing skin.
+ for(const mat of [hide,horn,sail]){
+   mat.customProgramCacheKey=()=>mat===sail?'flight-skin':mat===hide?'scutes':'keratin'
+   mat.onBeforeCompile=shader=>{
+     shader.vertexShader='varying vec3 resting;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+       '#include <begin_vertex>\n resting=position;')
+     shader.fragmentShader='varying vec3 resting;\n'+shader.fragmentShader
+       .replace('#include <color_fragment>',`
+         #include <color_fragment>
+         float openScale=smoothstep(.17,.87,sampledDiffuseColor.g);
+         vec2 details=resting.xy+vec2(.59,.37)*resting.z;
+         vec3 stain=texture2D(map,details*.046).rgb;
+         float grain=texture2D(map,details*1.763).g;
+         float occlusion=.499+stain.g*.491+.148*grain;
+         occlusion*=.73+.27*openScale;
+         // Mottled pigment under the scales, a little sooty near the roots.
+         float tone=mix(.8,1.16,smoothstep(.22,.81,stain.g*.68+grain*.32));
+         occlusion*=tone;
+         float y=dot(diffuseColor.rgb,vec3(.26,.586,.154));
+         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(y),.146)*occlusion;
+         diffuseColor.rgb*=vec3(.978,.956,.972)+.07*stain;
+       `)
+       .replace('#include <roughnessmap_fragment>',`
+         #include <roughnessmap_fragment>
+         roughnessFactor=clamp(roughnessFactor+.29*(.7-openScale)+.139*(.66-grain),.218,.88);
+         ${mat===hide?`
+         // Broaden the highlight over the long, narrow leading edges.
+         float wingBone=smoothstep(1.8,3.8,abs(resting.x))*smoothstep(2.6,3.3,resting.y);
+         roughnessFactor=max(roughnessFactor,.57*wingBone);
+         `:''}
+       `)
+       .replace('#include <opaque_fragment>',`
+         vec3 sunRay=normalize(mat3(viewMatrix)*vec3(.76,.233,-.54));
+         float silhouette=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.2);
+         float skyLight=clamp(dot(normal,mat3(viewMatrix)*vec3(-.61,.75,.21)),0.,1.);
+         float rimSun=pow(max(0.,dot(normal,sunRay)),3.);
+         ${mat===hide?'rimSun*=1.-.77*wingBone;':''}
+         outgoingLight+=silhouette*(.31+.69*openScale)*
+           (vec3(.038,.059,.091)*skyLight+vec3(.49,.312,.18)*rimSun);
+         ${mat===sail?`
+         // The membrane scatters the evening light between its ribs.
+         float through=pow(max(0.,-dot(normal,sunRay)),1.26);
+         outgoingLight+=diffuseColor.rgb*(.032+1.21*through)*vec3(1.,.876,.731);
+         `:''}
+         // A little extra mountain haze separates the far patrol from the
+         // nearer passes. Keep the colour and contrast of the close beast.
+         float mist=smoothstep(73.,257.,length(vViewPosition));
+         float towardSun=max(0.,dot(-normalize(vViewPosition),sunRay));
+         vec3 veil=mix(vec3(.137,.168,.225),vec3(.528,.41,.334),pow(towardSun,6.));
+         outgoingLight=mix(outgoingLight,veil,.372*mist);
+         #include <opaque_fragment>
+       `)
+   }
  }
  return {hide,horn,sail,fire}
 }

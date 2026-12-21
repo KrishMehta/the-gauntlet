@@ -161,11 +161,47 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
 [data-screen=cinema] #screen{z-index:1}
 .score{position:absolute;top:50%;left:7vw;transform:translateY(-50%);max-height:91dvh;width:min(37vw,560px);overflow:auto;text-align:center;touch-action:pan-y}
 .score h2{margin-top:.21em}
+.score .bond{margin:.88em auto .32em;color:#f7dfb5;letter-spacing:.128em;font:540 clamp(15px,2.3dvh,27px)/1.25 var(--caps)}
+.score .bond+.summary{margin-top:.61dvh}
+.score .bond .marker,.dragon-controls .marker{display:none}
+.score .bond span{display:flex;align-items:center;gap:.61em}
+.score .bond .icon{color:var(--gold);width:1.19em}
+.score .bond::after{content:'';position:absolute;inset:-.42em}
+.score .bond.active,.score .bond:hover,.dragon-controls button.active{color:var(--lit);text-shadow:0 0 13px #ffb241a3,0 2px 4px black}
+.score .bond.active .icon,.score .bond:hover .icon{color:#fff}
+[data-screen=bond] #screen::before{background:linear-gradient(0deg,#030508f0,transparent 22%,transparent 86%,#030508a8)}
+#orbit{position:absolute;inset:0;touch-action:none;cursor:grab}
+#orbit.turning{cursor:grabbing}
+.dragon-name{position:absolute;top:max(4dvh,env(safe-area-inset-top));left:var(--edge-x);pointer-events:none;text-shadow:0 1px 8px #030407,0 1px 28px #030407}
+.dragon-name h2{font-size:clamp(27px,5.28dvh,68px);letter-spacing:.076em}
+.dragon-name small{margin-bottom:.26em}
+.dragon-controls{position:absolute;bottom:max(2.4dvh,env(safe-area-inset-bottom));left:max(4.6vw,env(safe-area-inset-left));right:max(4.6vw,env(safe-area-inset-right));display:flex;align-items:center;justify-content:flex-end;gap:3.4vw}
+.dragon-controls button{font:510 clamp(12px,min(2.01vw,2.07dvh),28px) var(--caps);letter-spacing:.085em;min-height:42px;white-space:nowrap;color:#efdfc4}
+.dragon-controls button:first-child{margin-right:auto}
+.dragon-controls span{display:flex;align-items:center;gap:.66em}
+.dragon-controls .icon{color:var(--gold)}
+.dragon-controls .active .icon{color:var(--lit)}
+@media(orientation:portrait),(max-width:610px){
+ .dragon-controls{justify-content:space-between;gap:0}
+ .dragon-controls button{font-size:clamp(10px,2.72vw,16px);letter-spacing:.02em}
+ .dragon-controls span{flex-direction:column;gap:.37em}
+ .dragon-controls .icon{font-size:1.55em}
+ .dragon-controls button:first-child{margin-right:0}
+ .dragon-controls button+button{margin-left:1vw}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .dragon-controls{bottom:max(0px,env(safe-area-inset-bottom))}
+ .dragon-controls span{flex-direction:row}
+}
 .score .crest-rule{margin-top:2dvh}
 .summary{width:80%;margin:1.7dvh auto 3dvh}
 .summary p{font-style:italic;font-size:1.26em;color:#e8d3b0;margin-bottom:1em}
 .final-clock{font:450 clamp(29px,5dvh,68px) var(--caps);letter-spacing:.07em}
 .score .record{font-size:min(1.28vw,2.29dvh);margin:0}
+/* Share a row for the three run metrics and the five ascent splits. */
+.score .summary:has(.record+.record){display:grid;width:96%;grid-template-columns:1.13fr 1fr;column-gap:1.72vw;align-items:start}
+.score .summary:has(.record+.record)>:is(p,button,.final-clock){grid-column:1/-1}
+.score .summary:has(.record+.record) .record{font-size:clamp(12px,min(1.19vw,2.16dvh),24px)}
 .options{display:flex;flex-direction:column;align-items:center}
 .options button{font-size:min(1.48vw,2.74dvh);min-height:4.8dvh}
 .options button.primary::before,.rider .primary::before{left:50%;transform:translateX(-50%);width:16em;background:linear-gradient(90deg,transparent,#ddb47422,transparent)}
@@ -195,6 +231,20 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .folio h2,.score h2{font-size:min(7.4vw,4.8dvh)}
  .pages{font-size:clamp(16px,2.15dvh,21px)}
  .score{width:86vw}
+ /* In portrait the summit camera frames the dragons above the score. */
+ [data-screen=results] #screen::before{background:linear-gradient(0deg,#050608 0%,#07090efa 36%,#07090eca 52%,#07090e44 59%,transparent 70%)}
+ [data-screen=results] .score{top:45dvh;max-height:calc(55dvh - max(1dvh,env(safe-area-inset-bottom)));transform:none;line-height:1.12}
+ [data-screen=results] .score h2{font-size:min(7.05vw,3.61dvh);margin-top:.12em}
+ .score .crest-rule{max-width:36dvh;margin:.48dvh auto}
+ .score .bond{font-size:clamp(14px,2.15dvh,25px);margin:.56dvh 0}
+ .score .summary{width:min(78vw,46dvh);margin:.48dvh auto 1.1dvh;font-size:clamp(13px,1.8dvh,19px)}
+ .score .final-clock{font-size:clamp(22px,3.45dvh,37px)}
+ .score .summary p{margin:.24dvh 0 1.22dvh;font-size:1.15em}
+ .score .record{font-size:clamp(13px,1.91dvh,23px)}
+ .score .record>div{min-height:2.83dvh}
+ .score .options button{font-size:clamp(14px,2.06dvh,26px);min-height:max(30px,4.14dvh)}
+ .score .summary:has(.record+.record){width:98%;grid-template-columns:1.2fr 1fr;column-gap:3vw}
+ .score .summary:has(.record+.record) .record{font-size:clamp(11.4px,min(1.73dvh,3.3vw),20px)}
 }
 @media(max-height:580px) and (orientation:landscape){
  :root{--menu-w:min(39vw,83dvh);--edge-y:max(4dvh,env(safe-area-inset-top));--edge-x:max(4vw,env(safe-area-inset-left))}
@@ -212,10 +262,11 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .score{width:min(49vw,450px);left:max(4.5vw,env(safe-area-inset-left));max-height:94dvh}
  .score h2{font-size:6.3dvh;margin-top:.1em}
  .score .crest-rule{margin:1.2dvh auto}
+ .score .bond{margin:.34em 0 .18em;font-size:clamp(12px,3.6dvh,19px)}
  .summary{font-size:3.34dvh;margin:1dvh auto 1.5dvh}
  .summary p{margin-bottom:.42em}
- .summary:has(.record + .record){display:grid;width:100%;grid-template-columns:1fr 1fr;gap:0 2.1vw;align-items:start}
- .summary:has(.record + .record)>:is(p,.final-clock){grid-column:1/-1}
+ .score .summary:has(.record+.record){width:100%;grid-template-columns:1fr 1fr;gap:0 2.1vw}
+ .score .summary:has(.record+.record) .record{font-size:clamp(11px,min(1.85vw,3.24dvh),17px)}
  .final-clock{font-size:6dvh}
  .score .record{font-size:clamp(11px,3.2dvh,17px)}
  .score .record>div{min-height:1.63em}
@@ -234,5 +285,39 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .lobby .menu{margin-top:2.8dvh}
  .lobby .menu button,.lobby .menu .ruling~button{min-height:min(8.25dvh,25px)}
  .summary{font-size:11px}
+}
+@media(min-height:581px) and (max-height:790px) and (orientation:landscape){
+ [data-screen=results] .score .crest-rule{margin-top:1.35dvh}
+ [data-screen=results] .score .summary p{margin-bottom:.74em}
+ [data-screen=results] .score .summary{margin-bottom:2dvh}
+ [data-screen=results] .score .reward{font-size:clamp(12px,2.15dvh,16px);margin:0 auto .68em}
+ [data-screen=results] .score .record>div{min-height:1.91em}
+}
+/* Keep the dragon, award and all three actions reachable together when
+   Safari's tab bar or a small phone shortens the results sheet. */
+@media(max-height:580px) and (orientation:landscape), (orientation:portrait){
+ [data-screen=results] .options{display:grid;grid-template-columns:.94fr 1.16fr 1fr;align-items:stretch;justify-content:center}
+ [data-screen=results] .options button{min-height:max(36px,4.17dvh);justify-content:center;font-size:clamp(10px,min(3.22vw,1.96dvh),20px);letter-spacing:.045em}
+ [data-screen=results] .options .marker{display:none}
+ [data-screen=results] .options button.primary::before{width:106%}
+ [data-screen=results] .options button.active{background:linear-gradient(90deg,transparent,#d5ad681c,transparent)}
+ [data-screen=results] .score .reward{margin:0 auto .44em;padding:.2em 0}
+}
+@media(max-height:580px) and (orientation:landscape){
+ [data-screen=results] .score{line-height:1.08}
+ [data-screen=results] .score .bond{min-height:8.39dvh;margin:0}
+ [data-screen=results] .summary p{margin:.17em 0 .32em}
+ [data-screen=results] .score .options button{min-height:max(29px,9.8dvh);font-size:clamp(10px,1.54vw,13px)}
+ [data-screen=results] .score .record>div{min-height:1.58em}
+}
+@media(max-height:341px) and (orientation:landscape),
+      (max-height:741px) and (orientation:portrait){
+ [data-screen=results] .score .crest-rule{display:none}
+ [data-screen=results] .score>small{display:block}
+ [data-screen=results] .score .reward i{height:2.25em}
+}
+@media(max-height:294px) and (orientation:landscape){
+ [data-screen=results] .score .record>div{min-height:1.41em}
+ [data-screen=results] .score .reward{margin-bottom:.22em}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

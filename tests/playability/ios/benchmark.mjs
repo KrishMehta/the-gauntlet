@@ -27,7 +27,28 @@ function measure(inputs,codes,intro){
     held=next
     moves.push([clock,next,reason])
   }
-  let stepUntil=0
+  let stepUntil=0,upper=false,bracedAt=0,bandAt=0,jumped=false
+  // Use the visible cues after the posts. The timer includes any rope
+  // penalty, so a fixed sequence could skip the entire ramp in one frame.
+  function upperCourse(obstacle,t,clock){
+    const hint=id('hint').textContent
+    const next=['w','e']
+    if(obstacle==='Chimney'){
+      if(hint.includes('repeatedly')){
+        bracedAt||=t
+        next.push(Math.floor((t-bracedAt)/460)%2===0?'a':'d')
+      }else if(hint.includes('Move right to the gap'))next.push('d')
+      else if(hint.includes('Move left to the gap'))next.push('a')
+    }
+    if(obstacle==='Final Ramp'){
+      next.push('shift')
+      if(/Plant blade/i.test(hint)){
+        bandAt||=t
+        if(!jumped&&t-bandAt>116){next.push('space');jumped=true}
+      }
+    }
+    if(held.join()!==next.join())press(next,clock,hint)
+  }
   const report=(screen,clock)=>{
     const canvas=id('vista')
     const gl=canvas.getContext('webgl2')
@@ -49,7 +70,9 @@ function measure(inputs,codes,intro){
         obstacles.push([obstacle,clock])
         previous=obstacle
       }
-      if(screen==='play' && t-first>=intro*1000/120){
+      if(obstacle==='Chimney')upper=true
+      if(screen==='play'&&upper)upperCourse(obstacle,t,clock)
+      else if(screen==='play' && t-first>=intro*1000/120){
         while(at<inputs.length && inputs[at].tick-intro<=tick+.72){
           stepUntil=0
           press(inputs[at++].keys,clock)

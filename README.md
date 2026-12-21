@@ -12,6 +12,8 @@ Use **Change rider** on the title screen to choose one of ten riders. Swipe a po
 
 Liam Mairi occupies the eleventh slot. Finish the full course from the start in any mode to unlock him. Existing full-course bests count, including records from before the roster update. Starting Practice at a later checkpoint doesn't qualify.
 
+All twelve dragons fly above the academy. When you reach the summit your [rider's own dragon](DRAGONS.md) lands on the field. Violet is met by both Tairn and Andarna. Select the dragon name on the results screen or press V to take a closer look. Drag, press A and D, or move the right stick to turn. Use the wheel, a pinch or Z to zoom. With Violet, use V or the second name to switch dragons. **Replay arrival** repeats the landing without affecting the run.
+
 | Action | Keyboard or mouse | Standard gamepad | Touch in landscape |
 | --- | --- | --- | --- |
 | Move | W A S D or arrow keys | Left stick | Drag on the left |
@@ -62,7 +64,7 @@ The preview build in `dist/` expects a base of `/fourth-wing/`. [The production 
 | [Player and camera](src/app.ts) | Input, simulation, audio, animation, camera, ending and rendering in one browser loop |
 | [Riders](RIDER.md) | Eleven riders fitted to their portraits, individual uniform cuts, mesh-optimized glTF models, blended poses, contact solvers and secondary motion |
 | [World](WORLD.md) and [scene](src/scene) | Terrain, academy, weather, wind, rock, course mechanisms, lighting and postprocessing |
-| [Dragons](src/drake) | Skinned creatures, wings, flight, landing and the summit sequence |
+| [Dragons](DRAGONS.md) | Rider pairings, skinned models, flight paths, landing, inspection and replay |
 | [Sound](SOUND.md) | Original score, spatial effects, mixer, browser activation and soundtrack generation |
 | [Progress](src/progress.ts) | Settings, run summaries, personal records and sampled Time Trial playback |
 | [Verification](VALIDATION.md) and [control checks](QA-INPUT.md) | Browser coverage, recorded routes, measurements and limits |
@@ -73,6 +75,6 @@ The runtime uses TypeScript, Three.js and WebGL 2. The same mathematical surface
 
 ## Art and research
 
-This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. The chapter research used published summaries of chapters 10 and 11. [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule. The requested mechanics and dimensions guided the playable layout. The rider likenesses are based on the eleven portraits supplied for this project. The game has its own academy, heraldry, dragon designs, animation and music.
+This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. The chapter research used published summaries of chapters 10 and 11. [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule. The requested mechanics and dimensions guided the playable layout. The eleven rider portraits and twelve dragon references supplied for the game guided the 3D models. The academy, heraldry, animation and music were made for the game.
 
 [ASSETS.md](ASSETS.md) records external inputs. The complete distribution notices are in [public/credits.txt](public/credits.txt). Retain attribution when publishing captures of the landscape. The optional asset workshops are documented in the rider, world and sound notes. [Stone and wood](tools/stone.mjs), [scan packing](tools/pack-scans.mjs), [dragon materials](tools/drake-hide.mjs) and [compact texture generation](tools/compact.mjs) are also included. No workshop downloads run during play.

@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setup } from '../../tools/browser.mjs'
 
-const visibleButtons = () => Array.from(document.querySelectorAll('#screen button:not(:disabled), #screen input, #screen select'))
+export const visibleButtons = () => Array.from(document.querySelectorAll('#screen button:not(:disabled), #screen input, #screen select'))
   .filter(e => e.offsetWidth)
   .map(e => ({
     key: e.dataset.act ?? e.dataset.key,

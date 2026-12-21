@@ -56,6 +56,27 @@ final class Climb: XCTestCase {
             sleep(41)
             record("summit")
             XCTAssertTrue(button("Run again").waitForExistence(timeout:7))
+            func choose(_ name:String) {
+                let item = button(name)
+                XCTAssertTrue(item.waitForExistence(timeout:4),name)
+                target.withOffset(CGVector(dx:item.frame.midX,dy:item.frame.midY)).tap()
+            }
+            choose("Tairn & Andarna")
+            XCTAssertTrue(button("Full view").waitForExistence(timeout:3))
+            record("tairn")
+            choose("Andarna")
+            XCTAssertTrue(button("Tairn").waitForExistence(timeout:3))
+            record("andarna")
+            choose("Full view")
+            XCTAssertTrue(button("Close-up").waitForExistence(timeout:3))
+            sleep(1)
+            record("field")
+            choose("Replay arrival")
+            XCTAssertTrue(button("Skip").waitForExistence(timeout:4))
+            sleep(3)
+            record("flight")
+            choose("Skip")
+            XCTAssertTrue(button("Tairn & Andarna").waitForExistence(timeout:3))
             return
         }
         let area=safari.windows.firstMatch

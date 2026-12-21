@@ -26,6 +26,10 @@ For a second check with a tab bar, open a second test page in this same disposab
 
 In a separate terminal, from the project root, run `SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs` against a website build. In the scratch copy of `project.yml`, replace the URL with the loopback address printed by this command. Regenerate the Xcode project and repeat the test using a new result bundle. Use `SITE` pointing at the root of a build with `fourth-wing.html` and `assets/fourth-wing`.
 
+After a full run the native checks open the dragon view, switch from Tairn to Andarna, change the framing and replay the landing. This part of the test uses the default rider on a fresh profile.
+
+After reaching the chimney the driver waits for the brace prompt before alternating sides. It uses the leap prompt at the top of the ramp so a rope penalty cannot trigger the jump early.
+
 The local benchmark route adds a test driver to the HTML in memory. XCUITest taps Presentation Day, then the driver reads the visible timer and sends keyboard events through the full run. If the wheel prompt says to step up to the gold strip, it moves closer before jumping. It reports animation frame intervals, obstacles and finish state to the loopback server. It does not set the game state or modify the application modules. Results go to `.work/iphone/benchmark.json` by default. Set `BENCH_DIR` to store results in a separate test directory. Measurements reflect the simulator's host GPU.
 
 When done, remove only the temporary device that was created above.

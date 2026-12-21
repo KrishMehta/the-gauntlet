@@ -1,13 +1,15 @@
 import { type Device } from './input'
 import { Echo, Journal, type Settings, modeNames, clock } from './progress'
 import { LIAM, presets } from './rider/pose'
+import { bondLabel, bondFor } from './drake/bonds'
+import { DragonPortrait } from './drake/portrait'
 import { Roster } from './rider/roster'
 import { numerals, saves } from './sim/course'
 import type { Mode, Run } from './sim/game'
 import { wordmark, icon, wingArrow, crestRule, type Glyph } from './glyphs'
 import { crest } from './emblem'
 
-export type Screen='home'|'practice'|'settings'|'help'|'credits'|'riders'|'stats'|'play'|'paused'|'failed'|'results'|'cinema'
+export type Screen='home'|'practice'|'settings'|'help'|'credits'|'riders'|'stats'|'play'|'paused'|'failed'|'results'|'cinema'|'bond'
 interface Hooks {
   start:(mode:Mode,cp:number)=>void
   view:(screen:Screen,prev:Screen)=>void
@@ -41,6 +43,8 @@ export class Interface{
   device:Device='keys'
   selection=0
   readonly roster=new Roster()
+  readonly portrait=new DragonPortrait()
+  entrant=0
   bonusEarned=false
   private loadingRider?:Promise<boolean>
   private riderFailed=false
@@ -84,6 +88,15 @@ export class Interface{
       if(this.screen==='cinema'){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();this.hooks.skip()}
         return
+      }
+      if(this.screen==='results'&&e.code==='KeyV'){this.act('inspect');return}
+      if(this.screen==='bond'){
+        if(e.code==='KeyZ'){this.act('distance');return}
+        if(e.code==='KeyV'){this.act('partner');return}
+        if(e.code==='KeyA'||e.code==='KeyD'){
+          this.portrait.turn(e.code==='KeyA'?-.3:.3,0)
+          return
+        }
       }
       if(this.screen==='riders'){
         if(e.code==='KeyV'){this.act('model');return}
@@ -220,6 +233,20 @@ export class Interface{
       case 'riders':
         this.selection=this.journal.data.settings.preset
         this.show('riders',true);return
+      case 'inspect':
+        this.portrait.reset()
+        this.show('bond',true);return
+      case 'partner':
+        if(bondFor(this.entrant).length===2){
+          this.portrait.reset(!this.portrait.secondary)
+          this.updatePortrait()
+        }
+        return
+      case 'distance':
+        this.portrait.toggle()
+        this.updatePortrait();return
+      case 'arrival':
+        this.show('cinema');return
       case 'reward':
         if(this.screen!=='results'||!this.bonusEarned||!this.journal.canRide(LIAM))return
         this.selection=LIAM
@@ -343,7 +370,7 @@ export class Interface{
     return this.panel('Credits','The Gauntlet',`<div class="field credits">
       ${crestRule}
       <h4>Inspiration</h4><p>An independent fan game inspired by <i>Fourth Wing</i> by Rebecca Yarros. Unofficial and unaffiliated with the author or publisher.</p>
-      <h4>Art &amp; engineering</h4><p>Rider models adapted from supplied character portraits. Original course, dragon designs, animation and score. Rendered with Three.js.</p>
+      <h4>Art &amp; engineering</h4><p>Rider and dragon models adapted from supplied artwork. Original course, animation and score. Rendered with Three.js.</p>
       <h4>Landscape &amp; materials</h4><p>Alpine terrain adapted from swissALTI3D, ©swisstopo. Rock, wood, masonry, iron and vegetation scans from Poly Haven, CC0.</p>
       <h4>Cadets</h4><p>Facial mesh, eyes and skin textures adapted from MakeHuman Community CC0 assets, facial motion targets by Mika Suominen.</p>
       <h4>Orchestra &amp; sound</h4><p>Versilian Studios, VSCO 2 Community Edition. Kenney, Impact Sounds and RPG Audio. CC0. National Park Service, Yellowstone Sound Library.</p>
@@ -370,6 +397,27 @@ export class Interface{
      ${button('again','Restart run')}${button('help','How to Play')}${button('settings','Settings')}${button('stats','Run records')}
      ${button('home','Main menu')}</div>`,'suspend')
   }
+  private inspect(){
+    const pair=bondFor(this.entrant)
+    return `<div id="orbit" aria-label="Drag to turn, scroll or pinch to zoom"></div>
+      <header class="dragon-name"><small>${presets[this.entrant].name}</small>
+      <h2 aria-live="polite">${pair[0].name}</h2></header>
+      <div class="dragon-controls">
+       ${button('back',icon('back')+' Back')}
+       ${pair.length===2?button('partner',icon('turn')+' <b>Andarna</b>'):''}
+       ${button('distance',icon('eye')+' <b>Full view</b>')}
+       ${button('arrival',icon('replay')+' Replay arrival')}
+      </div>`
+  }
+  private updatePortrait(){
+    const d=bondFor(this.entrant)
+    const second=this.portrait.secondary
+    const title=document.querySelector('.dragon-name h2')!
+    title.textContent=d[second?1:0]!.name
+    const swap=document.querySelector('[data-act=partner] b')
+    if(swap)swap.textContent=d[second?0:1]!.name
+    document.querySelector('[data-act=distance] b')!.textContent=this.portrait.close?'Full view':'Close-up'
+  }
   private report(){
     const r=this.run!,won=this.screen==='results'
     const info=won?(this.best?'Personal best':'Presentation field'):r.fallReason
@@ -377,6 +425,8 @@ export class Interface{
     const entries=[['Running time',clock(r.elapsed)],['Penalties','+'+r.penalties+'s'],['Rope catches',r.recoveries]]
     return `<section class="score"><small>${modeNames[r.mode]}</small>
     <h2>${won?'The summit':'Run ended'}</h2>${crestRule}
+    ${won?button('inspect',bondLabel(this.entrant)+' '+icon('eye'),'bond',
+      'title="View '+bondLabel(this.entrant)+' up close" aria-label="View '+bondLabel(this.entrant)+' up close"'):''}
     <div class="summary"><div class="final-clock">${clock(r.total)}</div><p>${info}</p>
     ${won&&this.bonusEarned?this.roster.reward():''}
     ${this.table(entries)}${r.mode==='trial'?this.table(list):''}</div>
@@ -399,9 +449,14 @@ export class Interface{
       case 'credits':out=this.credits();break
       case 'stats':out=this.stats();break
       case 'results':case 'failed':out=this.report();break
+      case 'bond':out=this.inspect();break
       case 'cinema':out=button('skip','Skip','skip');break
     }
     el.innerHTML=out
+    if(screen==='bond'){
+      this.portrait.bind($('orbit'),()=>this.updatePortrait())
+      this.updatePortrait()
+    }
     if(screen==='riders')this.roster.bind(action=>this.act(action))
     const primary=el.querySelector('.primary')??el.querySelector('.levels button:not(:disabled)')??el.querySelector('button:not(:disabled)')
     if(primary&&screen!=='settings')primary.classList.add('active')

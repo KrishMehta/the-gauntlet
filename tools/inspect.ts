@@ -15,9 +15,11 @@ const eyrie=new Eyrie(paint)
 const drake=eyrie.sentinel
 const grade=new Grade(renderer)
 drake.group.visible=false
-stage.scene.add(drake.group)
+stage.scene.add(eyrie.root)
+for(const other of eyrie.patrol)other.group.visible=false
 function view([x=0,y=2.6,z=5.1,az=0,pitch=-10,fov=56,t=6.36,pose=-1]){
   drake.group.visible=pose>=0
+  if(eyrie.companion)eyrie.companion.group.visible=false
   if(pose>=0){
     drake.group.position.copy(landing)
     const frame=pose===1?landingPose(t):soar(t,t*3.11)
@@ -30,7 +32,7 @@ function view([x=0,y=2.6,z=5.1,az=0,pitch=-10,fov=56,t=6.36,pose=-1]){
   camera.fov=fov
   camera.updateProjectionMatrix()
   if(pose===3){
-    eyrie.finale(t,{x:SUMMIT.x,y:SUMMIT.y,z:-LIP-3.27},camera,{cue(){}} as any,false)
+    eyrie.finale(t,{x:SUMMIT.x,y:SUMMIT.y,z:-LIP-3.27},camera,{cue(){},fledgling(){}} as any,false)
     stage.update(1/60,t,camera,drake.group.position,.52)
     grade.render(stage.scene,camera,2)
   }else{

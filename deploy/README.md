@@ -39,12 +39,13 @@ node tests/playability/interruptions.mjs
 SITE=.work/site/dist npm run test:inputs
 SITE=.work/site/dist npm run test:course
 SITE=.work/site/dist npm run test:roster
+SITE=.work/site/dist REPLAY=1 npm run test:dragons
 SITE=.work/site/dist node --import tsx tests/playability/session.mjs
 ```
 
 The stage script checks the repository, validates the asset subtree, saves the previous game under `.work/previous-bundles/`, builds the site and hashes the public files. It performs no push. The standard browser suites require Chrome, Firefox and WebKit as described in [QA-INPUT.md](../QA-INPUT.md).
 
-The [carry-forward script](../tools/carry-forward.mjs) preserves the immutable build and asset URLs used by the previous live entry point. An open tab can still request a different rider during deployment. Only files reachable from that page are carried forward and an existing URL must contain identical bytes. The new page requests only its own dependencies. Omit this step on an initial release. The portrait refinement release keeps every immutable dependency available when it took over. To reproduce it, run the script once on the built site at `62e3e92`, once on `6a3b3f5` and once on `cd80568` after `npm run build:website` and before staging. Keep any build under active test on disk unchanged until its test completes. Each of these three upgrades can be reproduced with `SITE=.work/site/dist node --import tsx tests/playability/upgrade.mjs path/to/previous/dist`.
+The [carry-forward script](../tools/carry-forward.mjs) preserves the immutable build and asset URLs used by the previous live entry point. An open tab can still request a different rider during deployment. Only files reachable from that page are carried forward and an existing URL must contain identical bytes. The new page requests only its own dependencies. Omit this step on an initial release. The dragon release retains old URLs for tabs opened from the four previous builds. To reproduce it, run the script on the built sites at `7c7e193`, `62e3e92`, `6a3b3f5` and `cd80568` after `npm run build:website` and before staging. Keep any build under active test on disk unchanged until its test completes. Each upgrade can be reproduced with `SITE=.work/site/dist node --import tsx tests/playability/upgrade.mjs path/to/previous/dist`.
 
 Before publishing, check the live project and branch again. Inspect the diff and make a fresh local clone of the candidate commit. Run the site build and tests there and use `node tools/release-check.mjs path/to/clean/dist`. A real checkout respects the website's existing CRLF rule for its DM Sans license. Publish through the existing main-branch integration only after verifying that the site has not changed in the meantime. Keep the website source checkout separate from the game release clone.
 

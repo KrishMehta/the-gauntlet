@@ -115,7 +115,7 @@ export class Game{
    trackArt(fraction=>load(.1+.53*fraction))
    const [stage,rider,dragons]=await Promise.all([
      createStage(this.renderer,this.quality,value=>load(.1+.75*value,value>.7?'Rigging the course':undefined)),
-     createRider(this.riderIndex),Eyrie.create(),font
+     createRider(this.riderIndex),Eyrie.create(this.riderIndex),font
    ]).finally(()=>trackArt())
    this.stage=stage;this.rider=rider;this.sound.prepare()
    this.dragons=dragons;stage.scene.add(dragons.root)
@@ -210,8 +210,15 @@ export class Game{
      if(this.ghost)this.ghost.group.visible=false
      this.canvas.style.filter=''
    }
+   if(screen==='home')this.dragons.choose(this.settings.preset)
    if(screen==='results')this.menu=false
    if(screen==='play'){this.menu=false;this.acc=0}
+   if(screen==='cinema'&&prev==='bond'){
+     this.cinema=0
+     this.dragons.lastTime=0
+     this.effects.start()
+     this.sound.replayArrival()
+   }
    if(this.menu!==isLobby(prev)||screen==='play')this.costume()
  }
  pause(){
@@ -229,6 +236,8 @@ export class Game{
    if(this.ui.screen!=='play')this.resume()
  }
  start(mode:Mode,cp:number){
+   this.ui.entrant=this.settings.preset
+   this.dragons.choose(this.ui.entrant)
    this.run=new Run(mode,cp)
    this.fullCourse=this.run.checkpoint===0
    this.ui.run=this.run
@@ -310,7 +319,7 @@ export class Game{
    const r=this.run,cam=this.lens.camera,g=this.rider.group
    let p:Point
    const selector=this.ui.screen==='riders'
-   this.stage.portrait(selector?this.riderIndex:-1)
+   this.stage.portrait(selector?this.riderIndex:-1,!this.menu&&r.state==='won')
    g.visible=!selector||(this.ui.roster.model&&this.ui.selection===this.riderIndex)
    if(this.menu){
      const zoom=selector?this.ui.roster.frame(dt,this.input.padLook.x,this.input.padLook.y,this.settings.reducedMotion):0
@@ -335,7 +344,8 @@ export class Game{
      }
    }
    if(!this.menu&&r.state==='won')this.dragons.finale(this.cinema,p,cam,this.sound,this.settings.reducedMotion)
-   else this.dragons.flight(dt,this.clock,p,this.menu,cam,this.quality)
+   else this.dragons.flight(dt,this.clock,p,cam,this.quality)
+   if(this.ui.screen==='bond')this.ui.portrait.frame(dt,this.dragons,cam,this.input.padLook,this.settings.reducedMotion)
    for(let i=0;i<this.cadets.length;i++){
      const c=this.cadets[i]
      if(!c)continue
@@ -369,14 +379,14 @@ export class Game{
      }
    }
    const horizon=this.menu?this.clock:r.time+(r.state==='won'?this.cinema:0)
-   this.effects.update(dt,horizon,cam,r,this.menu,this.quality,this.cinema,this.dragons.sentinel.bones[this.dragons.sentinel.head])
+   this.effects.update(dt,horizon,cam,r,this.menu,this.quality,this.cinema,this.dragons)
    this.stage.update(dt,horizon,cam,!this.menu&&r.state==='won'&&this.cinema>4?this.dragons.sentinel.group.position:p,this.menu?.5:r.wind)
  }
  private soundFrame(){
    const r=this.run
    const status=this.ui.screen
    const mode:SoundFrame['mode']=this.menu?'menu':status==='play'?r.state==='dead'||r.rise<-3?'fall':'play':
-      status==='cinema'?'finish':status==='failed'?'fail':status==='results'?'complete':'pause'
+      status==='cinema'?'finish':status==='failed'?'fail':status==='results'||status==='bond'?'complete':'pause'
    return {mode,ascent:this.menu?1:r.row+1,camera:this.lens.camera,position:this.menu?menuPos:r.p,speed:this.menu?0:r.speed,
      vertical:this.menu?0:r.v.y,stamina:this.menu?1:r.stamina,grip:this.menu?1:r.grip,danger:this.menu?0:r.danger,
      surface:this.menu?'stone':r.floor?.deck.material??(r.state==='rope'?'rope':'air'),
@@ -421,10 +431,10 @@ export class Game{
    if(document.hidden){requestAnimationFrame(this.loop);return}
    this.input.poll(dt)
    if(this.ui.screen==='play')this.advance(dt)
-   const live=this.menu||['play','cinema','results'].includes(this.ui.screen)
+   const live=this.menu||['play','cinema','results','bond'].includes(this.ui.screen)
    if(live){
      this.clock+=dt
-     if(this.ui.screen==='cinema'||this.ui.screen==='results'){
+     if(this.ui.screen==='cinema'||this.ui.screen==='results'||this.ui.screen==='bond'){
        this.cinema+=dt
        if(this.cinema>10.5&&this.ui.screen==='cinema')this.finish()
      }

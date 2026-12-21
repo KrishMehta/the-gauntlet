@@ -5,6 +5,8 @@ import { vegetation } from './cliff'
 import type { CourseArt } from './works'
 
 export const landing={x:SUMMIT.x+2.85,y:SUMMIT.y,z:-LIP-22.5}
+// Offset from the centre of the ring, between the stones and the path.
+export const perch=V(-5.27,0,8.24)
 const widthAt=(s:number)=>5.648+.72*ease(s/12)+10.9*ease((s-9.3)/12)-24.3*ease((s-31)/33)
 function bluff(kit:Kit){
  const {x,y}=SUMMIT
@@ -68,7 +70,7 @@ function fieldMesh(kit:Kit){
      const broad=ease((s-49)/34)
      const wave=(Math.cos(.45*dx+.2*s)*.36+Math.cos(.12*dx+.66*s)*.24+rand()*.117)*(1-broad)+broad*(Math.cos(.16*dx+.113*s)+Math.sin(.21*s))*.36
      const edge=ease((s-58)/34)
-     const h=y-.026+rim*wave+edge*(2.16+wave*1.64)+ease((-dx-11)/17)*4
+     const h=y-.026*ease((rad-11.26)/2.6)+rim*wave+edge*(2.16+wave*1.64)+ease((-dx-11)/17)*4
      const v=positions.length/3
      positions.push(x+dx,h,-s)
      const brightness=.82+wave*.12+rand()*.22
@@ -111,7 +113,10 @@ export function presentationField(art:CourseArt){
  for(let i=0;i<97;i++){
    const side=i%2?1:-1,s=3.5+rand()*(i<56?32:52)
    const rr=(1.8+rand()**1.2*6.76)*(side>0?.34+.55*ease((s-9)/8):.97)
-   const xx=side>0?widthAt(s)-rr*.32:-9.6-rand()*6-6.7*ease((s-8)/8)
+   // Leave a clear strip between the approach and the western outcrops
+   // for the camera as it turns to follow the two landings.
+   const wall=9.6+4.6*(1-ease((s-12)/10))
+   const xx=side>0?widthAt(s)-rr*.32:-wall-rand()*6-6.7*ease((s-8)/8)
    const yy=side>0?y-rr*.749:y+rr*.39
    const key=side<0&&i%4===0?'outcrop':'boulder'
    b.put(kit.scans[key],key,[x+xx,yy,z-s],[rr*1.37,rr*1.85,rr*1.53],[rand()*.37,TAU*rand(),rand()*.24],i%2?0x8b8177:0xa89988)
@@ -126,14 +131,17 @@ export function presentationField(art:CourseArt){
  for(let i=0;i<22;i++){
     const a=TAU*i/22
     const u=Math.sin(a),v=Math.cos(a)
-    const xx=p.x+u*10.44,zz=p.z+v*10.44
+    // Tall standards flank the opening. The rear torches stay below the
+    // sweep of the tails, including the mace as it swings out to the left.
+    const banner=i===4||i===18
+    const xx=p.x+u*10.44-(i===18?2.08:0),zz=p.z+v*10.44
     if(v>.51&&Math.abs(xx-x)<8.17)continue
     b.box('stone',[xx,y+.018,zz],[1.26,.42,1.176],.054,0xb7ab9a,[0,a,0],[.94,.85,rand(),rand()])
-    const t=.98+rand()*.13
+    const t=(v<-.29||i===17?.668:.976)+rand()*.094
     b.box('granite',[xx,y+t*.5+.147,zz],[.775,t,.76],.021,0x998777,[0,a,0],[.54,.69,rand(),rand()])
     b.box('stone',[xx,y+t+.173,zz],[.958,.214,.98],.043,0xab9e8e,[0,a,0],[.538,.764,rand(),rand()])
-    if(i%3===1&&v<-.32){
-       art.standard(b,xx,y+t+.24,zz,4.4+rand()*2.1,1.1+rand()*.55,4,Math.sign(u)||1)
+    if(banner){
+       art.standard(b,xx,y+t+.24,zz,4.91,1.45,4,Math.sign(u))
     }else{
        b.rod('iron',[xx,y+t+.263,zz],[xx,y+t+.49,zz],.238,12,0x988271,1.6)
        b.rod('brass',[xx,y+t+.448,zz],[xx,y+t+.521,zz],.392,12)
@@ -148,7 +156,8 @@ export function presentationField(art:CourseArt){
    const t=ease(s/7)
    const dx=side*(3.06-t*.43+rand()*(1.97+t*1.11))
    const scale=.34+rand()**2*1.27
-   if(Math.hypot(dx+x-p.x,z-s-p.z)<9.36)continue
+   const u=dx+x-p.x,v=z-s-p.z
+   if(Math.hypot(u,v)<9.36||Math.hypot(u-perch.x,v-perch.z)<2.19+scale*.42)continue
    const pt:XYZ=[x+dx,y-.063,z-s]
    if(j%2)vegetation(kit,b,pt,scale,rand,25)
    else b.put(kit.scans.boulder,'boulder',pt,[scale*.38,scale*.34,scale*.43],[rand(),rand()*TAU,0],0xa69d90)

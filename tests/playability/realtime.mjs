@@ -22,7 +22,8 @@ const {go,page,browser,shot,errors,close}=game
 const audio=process.env.AUDIO?await installSoundCapture(page):null
 const stamps=[]
 const stream=process.env.VIDEO?await page.context().newCDPSession(page):null
-const cast=process.env.FILM_RIDERS?(await import('./film-riders.mjs')).showcase(page):null
+const cast=process.env.FILM_DRAGONS?(await import('./film-dragons.mjs')).showcase(page):
+  process.env.FILM_RIDERS?(await import('./film-riders.mjs')).showcase(page):null
 const frameDir=join(output,label+'-frames')
 if(stream){
   mkdirSync(frameDir,{recursive:true})

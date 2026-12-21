@@ -324,6 +324,21 @@ export class Soundscape {
     v.source.start(when, offset)
   }
 
+  private endFinale() {
+    if (this.finale && this.ctx) {
+      const now = this.ctx.currentTime
+      delay(this.finale.level.gain, 0, now, .12)
+      this.finale.source.stop(now + .6)
+      this.finale = undefined
+    }
+    this.finalOrigin = -1
+  }
+
+  replayArrival() {
+    this.endFinale()
+    this.cue('finish')
+  }
+
   private playFinale() {
     if (this.finale || this.finalOrigin < 0 || !this.ctx || !this.buses) return
     const track = this.assets.get('wings')
@@ -414,7 +429,36 @@ export class Soundscape {
     this.footCooldown = .105
   }
 
-  cue(name: SoundCue, position?: Point, strength = 1) {
+  private chirrup?: AudioBuffer
+
+  // A shorter wing stroke and a two-note, falling answer from Andarna.
+  // Route her call through the same spatial filters as Tairn's roar.
+  fledgling(cue: 'wing' | 'land' | 'reply', position: Point) {
+    const ctx = this.ctx
+    if (!ctx || !this.buses || this.closed || this.volume.muted || this.volume.master === 0) return
+    if (cue === 'wing') return this.hit(this.variant('wing', 2), .28, 1.62, position, 17)
+    if (cue === 'land') return this.hit('land', .39, 1.23, position, 20)
+    if (!this.chirrup) {
+      const rate = 24000
+      this.chirrup = ctx.createBuffer(1, Math.ceil(rate * .879), rate)
+      const samples = this.chirrup.getChannelData(0)
+      for (const [onset, length, hz, level] of [[0, .244, 387, .48], [.197, .677, 287, .69]]) {
+        let phase = 0
+        for (let i = 0; i < Math.floor(length * rate); i++) {
+          const u = i / (length * rate)
+          const pitch = hz * (1.23 - .47 * u + .24 * Math.sin(u*5.51) + .014 * Math.sin(i*.0023))
+          phase += 2 * Math.PI * pitch / rate
+          const rasp = .69 * Math.sin(phase * .496) + .178 * Math.sin(phase * 3.057)
+          const wave = Math.sin(phase + rasp) + .38 * Math.sin(phase * 2.01 + .71 * rasp) + .14 * Math.sin(phase * 3)
+          const env = Math.min(1, u * 9) * (1 - u) ** 1.45
+          samples[Math.round(onset * rate) + i] += Math.tanh(wave * 1.26) * level * env
+        }
+      }
+    }
+    this.voice(this.chirrup, this.buses.stage, .32, 1, { ...position }, 21).source.start()
+  }
+
+  cue(name: SoundCue, position?: Point, strength = 1, cadence = 1) {
     const ctx = this.ctx
     if (!ctx || this.closed || this.volume.muted) return
     const now = ctx.currentTime
@@ -435,7 +479,7 @@ export class Soundscape {
     if (now - (this.lastCue.get(name) ?? -10) < gap) return
     this.lastCue.set(name, now)
     const s = clamp(strength)
-    const shift = between(.91, 1.07)
+    const shift = between(.91, 1.07) * cadence
     const point = position && this.frame && distance(position, this.frame.position) < 1.4 ? undefined : position
     switch (name) {
       case 'hover': this.hit('hover', .067 * s, shift, undefined, 0, 'effects'); break
@@ -527,12 +571,7 @@ export class Soundscape {
         if (this.finalOrigin < 0) this.finalOrigin = now
         this.playFinale()
       } else if (this.finalOrigin >= 0 && frame.mode !== 'pause') {
-        if (this.finale) {
-          delay(this.finale.level.gain, 0, now, .12)
-          this.finale.source.stop(now + .6)
-          this.finale = undefined
-        }
-        this.finalOrigin = -1
+        this.endFinale()
       }
       if (frame.mode === 'fall') this.hush = .52
       if (frame.mode === 'menu') {

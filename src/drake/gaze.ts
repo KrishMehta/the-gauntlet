@@ -1,59 +1,89 @@
-import * as T from 'three'
+import { Color } from 'three'
 import { V } from '../scene/kit'
-import { clamp, ease } from '../sim/course'
+import { ease } from '../sim/course'
 import type { Studio } from './anatomy'
-import type { Point3, Ring } from './loft'
+import type { Point3 } from './loft'
+import {fit,form,patch,shade,type Form} from './cranium'
 
-/** A convex cornea inside the socket. Its surface is a tilted almond, with
- * pigment fibres following the radius of the iris around a vertical slit. */
-export function gaze(s:Studio,u:number){
-  const {hide,horn,fire}=s
-  const head=s.art.add([u*.784,5.972,6.314],s.head,'Nictitating lid')
-  s.eyes.push(head)
-  const position=(x:number,v:number,depth=0):Point3=>{
-    const lid=Math.max(.00001,1-x*x)**.665
-    const along=.181*x
-    const dy=lid*v*(v>0?.077:.095)
-    const curve=.046-.083*x*x-dy*dy*2.52+depth
-    return [u*(.784+.663*along+.749*curve),5.972+.036*x+dy,6.314-.749*along+.663*curve]
+/** Carve back the facial surface where it meets the recessed eye socket. */
+export function socket(shape:Form,p:Point3){
+  const sign=Math.sign(p[0])
+  const dx=Math.abs(p[0])-.712,dz=p[2]-6.469
+  if(Math.abs(dx)>.62||Math.abs(dz)>.61)return
+  const x=.725*dx-.689*dz
+  const y=p[1]-(shape.young?5.972:6.022)-x*shape.tilt/(.242*shape.eye)
+  const r=Math.hypot(x/(.32*shape.eye),y/(shape.young?.297:.207))
+  const carve=ease((1.38-r)/.66)*Math.max(0,.689*dx+.725*dz+.147)
+  p[0]-=sign*carve*.689
+  p[2]-=carve*.725
+}
+
+/** The lids and iris share a moving rim. As the eye closes, the outer edge
+ * stays on the skull and carries the loose tissue across the cornea. */
+export function gaze(s:Studio,side:number){
+  const {hide,fire,full,spec}=s,shape=form(spec)
+  const {young,eye,tilt}=shape
+  const half=.242*eye,height=(young?.169:.107)*eye,level=young?5.972:6.022
+  const lid=full?s.art.add(fit(shape,[side*.712,level,6.469]),s.head,'Blink'):s.head
+  if(full)s.eyes.push(lid)
+  function place(x:number,y:number,d:number):Point3{
+    const along=x*half,dy=tilt*x+height*y
+    const depth=d-(young?.053:.026)+eye*(.052-.068*x*x-.039*y*y)-.21*dy
+    return [side*(.712+.725*along+.689*depth),level+dy,6.469-.689*along+.725*depth]
   }
-  // The eyes point slightly inwards to watch the cadet.
-  const w=54,h=36
-  const light=new T.Color()
+  const open=young?.96:spec.name==='Aotrom'||spec.name==='Glane'?.738:
+    spec.name==='Cuir'||spec.name==='Baide'?.666:spec.name==='Tairn'||spec.name==='Sgaeyl'?.496:.562
+  const heightAt=(x:number,sign:number)=>Math.max(.0001,1-x*x)**(young?.621:.68)*
+    (sign>0?open:(young?.94:.965))
+  const w=full?58:8,h=full?32:4
+  const iris=new Color(spec.iris),tone=new Color()
   for(let i=0;i<=h;i++){
+    const v=2*i/h-1
     for(let j=0;j<=w;j++){
-       const x=(j/w-.5)*2,v=(i/h-.5)*2
-       const p=position(x,v)
-       const a=x*1.91+.163,b=(p[1]-5.969)*10.65
-       const radius=Math.hypot(a,b),angle=Math.atan2(b,a)
-       const slit=Math.hypot(a*4.28,b*.95+Math.abs(a)*.7)
-       const bright=ease((slit-.6)/.42)*(1-ease((radius-.78)/.221))
-       const fibres=.83+.183*Math.sin(87*angle+radius*6)+.104*Math.cos(124*angle-radius*7)
-       const iris=fibres*bright*(.84+.24*Math.sin(radius*10.21)+.36*(1-b))
-       const lining=clamp(1-v*v)
-       const spark=1.84*Math.exp(-((a+.34)**2*74+(b-.296)**2*144))
-       const reflection=(.016+.13*Math.exp(-((b-.272)**2)*17))*lining
-       light.setRGB(.008+iris*1.54+spark*3.1+reflection,.004+iris*.337+spark*2+reflection,.003+iris*.014+spark+reflection*1.44)
-       const k=fire.add(V(...p),light,head,j/w,i/h)
-       if(i&&j){
-         if(u>0)fire.quad(k-w-2,k-w-1,k,k-1)
-         else fire.quad(k-1,k,k-w-1,k-w-2)
-       }
+      const x=2*j/w-1,y=heightAt(x,v)*v
+      const a=x*(young?1.154:1.796)+(young?.178:.26),b=y*(young?.978:.895)+.051*x+.031
+      const radius=Math.hypot(a,b),angle=Math.atan2(b,a)
+      const pupil=Math.sqrt((a/(young?.513:.222))**2+(b/.938)**2)+Math.abs(a)*.37
+      const fibre=.793+.229*Math.sin(49*angle+radius*3)+.14*Math.cos(73*angle-6*radius)
+      const pigment=ease((pupil-.82)/.245)*(1-ease((radius-.79)/.212))
+      const rim=(.26+.74*ease((1-Math.abs(v))/.562))*(.145+.83*ease((.752-v)/.946))
+      const radiance=pigment*fibre*rim*(.358-.251*b+.112*Math.cos(15*radius))
+      const sky=.071*Math.exp(-((b-.32)**2)*22)*(1.13-.49*Math.cos(a*8+v))*rim
+      const spark=1.28*Math.exp(-((a+.276*side)**2*174+(b-.169)**2*314))+.19*Math.exp(-((a-.136*side)**2*321+(b+.374)**2*346))
+      if(full){
+        tone.copy(iris).multiplyScalar(radiance)
+        tone.r+=.005+.64*sky+spark*1.36
+        tone.g+=.004+.76*sky+spark*1.14
+        tone.b+=.003+sky+spark
+      }else tone.copy(iris).multiplyScalar((.021+.48*ease(Math.abs(x)*(young?2.1:4))*ease((1-Math.abs(x))*2))*(1-.56*Math.abs(v)))
+      // At flight distance the eye itself folds into the skin, replacing the lids.
+      const depth=full?0:.056-.136*(x**6+v**6)
+      const k=fire.add(V(...place(1.025*x,1.058*y,depth)),tone,lid,j/w,i/h)
+      if(i&&j)patch(fire,k,w,side>0)
     }
   }
-  for(const side of [-1,1]){
-    const rim:Ring[]=[],ridge:Ring[]=[]
-    for(let j=0;j<=12;j++){
-      const x=(j/12-.5)*2
-      const at=position(x,side,.003)
-      const smooth=Math.sin(Math.PI*j/12)
-      rim.push([...at,.013+.01*smooth,.011+.009*smooth])
-      const anchor=position(x,side,-.017)
-      ridge.push([anchor[0],anchor[1]+side*.035,anchor[2],.025+.026*smooth,.039+.019*smooth])
+  if(!full)return
+  // The outer fold turns into the bony cheek. Pigment darkens toward the
+  // contact crease so the silhouette survives reduced shadow resolution.
+  const rows=[
+    [.984,.969,-.016,1,.42],[1.016,1.043,.018,.953,.19],
+    [1.053,1.19,.039,.627,.62],[1.14,1.415,.047,.328,1.01],
+    [1.24,1.57,.035,.124,.84],[1.34,1.712,.019,.026,.53],
+    [1.51,1.968,.013,0,.84],[1.74,2.43,-.086,0,.72]
+  ]
+  const n=72
+  for(let i=0;i<rows.length;i++){
+    const [rx,ry,depth,weight,light]=rows[i]
+    const first=hide.pos.length/3
+    for(let j=0;j<=n;j++){
+      const angle=j*Math.PI*2/n
+      const x=Math.cos(angle),sign=Math.sin(angle)>=0?1:-1,y=sign*heightAt(x,sign)
+      const p=place(x*rx,y*ry,depth+(ry-1)*(young?.012:.039))
+      const rim=young?.457+.287*y:.232-.193*y
+      const color=shade(i<2?0x190f0d:spec.hide,spec.plate,rim,light)
+      const k=hide.add(V(...p),color,[s.head,lid,weight],x*rx*.582,y*ry*.264)
+      if(i&&j)patch(hide,k,n,side<0)
     }
-    horn.sweep(rim,8,0x20171a,head,{sub:2})
-    hide.sweep(ridge,11,side>0?0x474643:0x84725d,head,{sub:2,scale:1.7,ridge:.054})
+    hide.seams.push([first,first+n])
   }
-  const tide=position(-.266,.371,.003)
-  fire.ellipsoid(tide,[.009,.007,.009],head,new T.Color(5.4,4.03,2.38),8)
 }

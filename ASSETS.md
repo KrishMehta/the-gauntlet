@@ -2,7 +2,7 @@
 An independent, unofficial fan game inspired by Fourth Wing by Rebecca Yarros.
 No affiliation with or endorsement from the author or publisher.
 
-The obstacle course, academy, dragon designs, animation, sound design, music and interface were created for this game. Selected source materials and software are credited below.
+The obstacle course, academy, 3D models, animation, sound design, music and interface were created for this game. Selected source materials and software are credited below.
 
 ## The mountain
 
@@ -44,6 +44,10 @@ https://www.makehumancommunity.org
 https://github.com/makehumancommunity/makehuman
 https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/
 https://files.makehumancommunity.org/functional/faceunits01.zip
+
+## Dragons
+
+Tairn, Andarna, Feirge, Aotrom, Sliseag, Deigh, Baide, Cath, Glane, Cuir, Sgaeyl and Chradh are adapted from the twelve dragon illustrations supplied for this fan project. The models, skeletons, scale and wing materials, and animated performances were made for the game. The reference images are not distributed with the website. The underlying characters belong to the world of Fourth Wing by Rebecca Yarros.
 
 ## Music and sound
 

@@ -17,6 +17,7 @@ export const etched={
   lock:'<path d="M7 12h14v12H7zM10 12V8a4 4 0 1 1 8 0v4M14 16v4"/>',
   back:'<path d="M11 5 2 14l9 9M2 14h24"/>',
   check:'<path d="m5 14 6 6L24 6"/>',
+  eye:'<path d="M2 14Q14-1 26 14Q14 29 2 14ZM9 10a6 6 0 1 0 10 0M14 10l1.3 4-1.3 4-1.3-4Z"/>',
   turn:'<path d="M22 9q-8-8-16 0M4 12q-3 9 10 9 8 0 11-6m-4-6 3 1-1-4M16 17l-4 4 4 4"/>'
 }
 export type Glyph=keyof typeof etched

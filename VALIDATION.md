@@ -1,4 +1,76 @@
-# The Gauntlet | Portrait refinement
+# The Gauntlet | The twelve dragons
+
+21 December 2026 · [Play the release](https://krishvmehta.com/fourth-wing) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
+
+Choose a rider, finish the course and select the dragon name on the result. **V** also opens the 3D view. On Violet's run it switches dragons. [Dragon guide](DRAGONS.md) covers the twelve designs and their controls.
+
+## Production checks
+
+- The clean game URL returned 200 without a redirect. The robots tag and X-Robots-Tag both read `noindex, nofollow, noarchive`. A direct visit, a second visit and a refresh each reached the title. The page and all 116 files in the isolated asset directory matched the expected SHA-256 hashes.
+- Vercel deployment `dpl_8D5gjSJU9j6ssMrVT4wBZUyhW596` was built on the existing production branch. Seven files changed, all within the game. Of 45 checked routes only the game response changed. The same 39 original site files matched the baseline. The sitemap and homepage still have no link to the game. Homepage screenshots matched byte for byte at the two test sizes under the same font, time and decoding conditions. The same 38 links remained on each.
+- Eleven [full runs](tests/playability/dragons.mjs) on the public URL used Chrome, 1920 × 1080, Ultra and one initially empty profile. Production was tested with player controls and a controlled animation clock. The test compared the actual rendered models to a separate table using the shape and colour data uploaded to WebGL. It sampled eight moments per arrival, compared the visible names and replayed every finish. The result and local records were unchanged after inspection and replay.
+- The first full run earned Liam. A separate live session reached the final Practice checkpoint, finished from there without unlocking Liam, and earned him with a full Time Trial. It then completed a Presentation Day run with Liam using a rescue rope and the dagger. He was still locked before it, with the exact tribute. Deigh appeared on Liam's run. Only Violet's run displayed two dragons on the field. The live title was observed separately for 102 seconds of game time. All twelve smaller models were seen in the title view and during play.
+
+| Rider | Dragon on the field | Live test mode |
+| --- | --- | --- |
+| Violet | Tairn and Andarna | Presentation Day |
+| Rhiannon | Feirge | Time Trial |
+| Ridoc | Aotrom | Practice |
+| Sawyer | Sliseag | Presentation Day |
+| Jack | Baide | Time Trial |
+| Dain | Cath | Practice |
+| Imogen | Glane | Presentation Day |
+| Bodhi | Cuir | Time Trial |
+| Xaden | Sgaeyl | Practice |
+| Garrick | Chradh | Presentation Day |
+| Liam | Deigh | Time Trial |
+
+## Local verification
+
+- 54 simulation and integration tests, nine asset checks and eight existing website tests passed. Additional live tests used an emulated controller to open and rotate the inspection camera, change the view, switch between Tairn and Andarna, and return to the score. Local full-course tests used browser touch input and an emulated gamepad on both the main route and the rope and climbing dagger route. Persistence tests covered records, the ghost, all nine practice starts, pre-update saves and a tab left open across an upgrade. Separate tests deliberately interrupted downloads, changed riders mid-load and retried.
+- Firefox reached the field with Violet, Xaden, Rhiannon and Liam. Microsoft Edge reached it with Violet, Xaden and Jack. WebKit and Chrome touch runs covered Violet, Xaden and Liam. Layout checks covered 36 sizes per engine in Chrome and WebKit, including phone portrait and short landscape screens. The final results and dragon controls remained reachable.
+- In the [art inspector](tools/drake.ts), 113,984 moving camera sight lines and 2,646,000 inspection view samples had no recorded obstruction or framing failures. [Sampling Violet's pair](tests/playability/pair.mjs) at 120 Hz for 24 seconds found no overlaps between the sampled moving models. These checks supplement visual inspection of the rendered scenes.
+- On an iPhone 17 Pro simulator running Safari 26.5, a local [real-time input test](tests/playability/ios/benchmark.mjs) completed all five ascents in 53.12 seconds and reached the new result. Safari showed the full tab bar and an 874 × 292 viewport. Taps opened Tairn, switched to Andarna, changed the view and replayed the arrival. The average was 59.90 fps during play and 60.02 fps in the ending. A separate test opened the public URL in Safari, checked the rider menu and Liam lock, changed views, moved, jumped and paused with touch input. Neither a physical iPhone nor a physical controller was available.
+
+## Rendering and delivery
+
+On the Apple M5 Pro, Chrome 159.0.8154.113 used Metal via ANGLE. Both [real-time keyboard runs](tests/playability/realtime.mjs) on the public URL took 53.01 seconds in Presentation Day, with zero falls, rope catches or penalties. Each run averaged 60.00 fps during gameplay and 60.00 fps during the arrival at Ultra, 1920 × 1080. The 95th percentile frame interval was 16.7 ms in play and at most 16.8 ms on landing. These are browser frame timings on this machine.
+
+The dragon recording captured six minutes of gameplay with game audio. After Violet earned Liam, the other ten riders came through the unlocked final Practice ramp. All ten finished without falling, and no partial course set a Practice best. The 80-second edit uses the captured animations and sound effects with a continuous mix of two tracks from the game's score. The separate Presentation Day recording includes the complete climb and ending in one shot.
+
+[GPU frame measurements](tests/playability/frame-cost.mjs) over the course on the same Mac used the timer query extension. The values exclude other browser and display work.
+
+| Setting | Viewport | Median | 95th percentile | Peak |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 844 × 390 | 1.43 ms | 1.83 ms | 4.52 ms |
+| Medium | 1280 × 720 | 2.02 ms | 2.63 ms | 6.94 ms |
+| High | 1600 × 900 | 3.69 ms | 4.77 ms | 8.20 ms |
+| Ultra | 1920 × 1080 | 5.17 ms | 6.71 ms | 8.22 ms |
+
+A [cold comparison](tests/playability/delivery.mjs) of the two website builds at an emulated 20 Mbps and 120 ms latency measured an increase of 210,441 bytes on each profile. The desktop menu went from 20.74 MB and 10.60 seconds to 20.95 MB and 10.73 seconds. The compact menu went from 12.69 MB and 6.99 seconds to 12.90 MB and 7.30 seconds. A separate [live run](tests/playability/revisit.mjs) reached the menu in 5.37 seconds, then 2.90 and 2.87 seconds on repeat and refresh with no network transfer for the versioned assets. Load times depend on device and connection.
+
+## Reproduce
+
+Use Node 24, the dependencies from `npm ci`, local Chrome and, for the other engines, the corresponding Playwright browsers. These commands are for the current game folder.
+
+```sh
+npm test
+npm run test:assets
+npm run build
+SITE=dist SKY=1 PAD=1 REPLAY=1 AT=1.98,2.62,3.35,5.35,6.72,7.84,9.78,10.4 npm run test:dragons
+SITE=dist MOBILE=1 WIDTH=844 HEIGHT=390 DETAILED=1 npm run test:dragons -- Violet Xaden Liam
+SITE=dist npm run test:course
+SITE=dist NAME=frames node --import tsx tests/playability/frame-cost.mjs 0 1 2 3
+RATE=120 TO=24 node --import tsx tests/playability/pair.mjs
+CHECK=30 RATIOS=.462,.75,1,1.06,1.333,1.778,2.165,2.89 node tools/drake.mjs
+```
+
+Use `URL=https://krishvmehta.com/fourth-wing` in place of `SITE=dist` for the matching public release of the dragon checks. [Deployment](deploy/README.md) explains the production build, previous version assets and site checks.
+
+<details>
+<summary>Earlier checks for the portrait refinement</summary>
+
+### The Gauntlet | Portrait refinement
 
 21 December 2026 · [Public game](https://krishvmehta.com/fourth-wing) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
 
@@ -93,6 +165,8 @@ node tools/film.mjs summit short .work/film
 node tools/film.mjs summit share .work/film
 node tools/film.mjs summit full .work/film
 ```
+
+</details>
 
 <details>
 <summary>Historical checks for the original eleven-rider release</summary>

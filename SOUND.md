@@ -25,10 +25,16 @@ Entering `finish` or calling `cue('finish')` starts the same fanfare once. Use `
 | Time from summit | Cue | Strength | Action |
 | ---: | --- | ---: | --- |
 | 1.50 s | `wing` | 0.65 | First approach |
+| 3.40 s | `fledgling('wing')` | | Andarna banks toward Violet |
 | 4.00 s | `wing` | 1.00 | Wings spread |
+| 5.91 s | `fledgling('wing')` | | Andarna flares |
 | 6.00 s | `impact` | 1.00 | Touchdown |
+| 7.12 s | `fledgling('land')` | | Andarna touches down |
 | 7.65 s | `roar` | 1.00 | Call in a break in the score |
+| 8.92 s | `fledgling('reply')` | | Andarna answers Tairn |
 | 10.50 s | Mode `complete` | | Victory screen |
+
+The adult's cadence affects the wingbeats and voice. Only Violet's arrival uses the second set of cues, spatialized at the smaller dragon's own position. A skip advances the sound cursor past earlier events. Viewing a dragon keeps the music in its completed state. An explicit replay restarts the fanfare and timed cues.
 
 ## Source recordings and attribution
 

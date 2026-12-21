@@ -133,9 +133,10 @@ export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:
  }
  // The backlight breaks from opposite sides of the ridge in the source
  // portraits. Keep the light fixed in world space as the model is turned.
- const portrait=(index:number)=>{
-   if(sitting===index)return
-   sitting=index
+ const portrait=(index:number,summit=false)=>{
+   const lighting=summit?-2:index
+   if(sitting===lighting)return
+   sitting=lighting
    const active=index>=0
    if(active){
      const side=[1,-1,-1,1,1,1,-1,-1,-1,-1,-1][index]
@@ -145,11 +146,19 @@ export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:
      key.copy(lightVector)
      rim.position.set(-.7,.5,1)
    }
-   sun.intensity=active?5.75:3.26
+   sun.intensity=active?5.75:summit?4.76:3.26
    sun.color.setHex(active?0xffcf91:0xffdfae)
    rim.color.setHex(active?0xfffce9:0xc4daf9)
    rim.intensity=active?.904:.68
    hemi.intensity=active?1.29:1.5
+   if(summit){
+     // Cool skylight on the shadowed flank. A warmer bounce from the
+     // field reveals the individual scales as the head lowers.
+     rim.position.set(-1,.537,.503)
+     rim.intensity=1.79
+     rim.color.setHex(0xfff3df)
+     hemi.intensity=1.52
+   }
    previous.setScalar(10000)
    fitShadows()
  }
