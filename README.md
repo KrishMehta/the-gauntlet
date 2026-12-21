@@ -6,7 +6,11 @@ A third-person climbing game set on the walls of an alpine academy. Follow the c
 
 ## Your first run
 
-Choose **Begin** for untimed practice. The first platform gives you time to look up the wall. The clock starts with your first movement. Pick a rider from the bottom right of the title scene, and open **How to Play** for controls and the course guide.
+Choose **Begin** for untimed practice. The first platform gives you time to look up the wall. The clock starts with your first movement. Open **How to Play** for controls and the course guide.
+
+Use **Change rider** on the title screen to choose one of ten riders. Swipe a portrait, tap a thumbnail or press left and right to browse. **View in 3D** (V) shows your rider in the game. Drag or press A and D to turn, then click, tap or press Z to zoom. On a controller, use the right stick. **Select rider** saves your choice.
+
+Liam Mairi occupies the eleventh slot. Finish the full course from the start in any mode to unlock him. Existing full-course bests count, including records from before the roster update. Starting Practice at a later checkpoint doesn't qualify.
 
 | Action | Keyboard or mouse | Standard gamepad | Touch in landscape |
 | --- | --- | --- | --- |
@@ -56,7 +60,7 @@ The preview build in `dist/` expects a base of `/fourth-wing/`. [The production 
 | [Simulation](src/sim/game.ts) and [course](src/sim/course.ts) | Fixed 120 Hz movement, acceleration, traction, jumping, timed obstacles, ledge contact, moving surfaces and rescue lines |
 | [Pendulums](src/sim/swing.ts) and [high route](src/sim/high.ts) | Coupled player and swing momentum, weight transfer, chimney bracing, ramp traction and dagger holds |
 | [Player and camera](src/app.ts) | Input, simulation, audio, animation, camera, ending and rendering in one browser loop |
-| [Riders](RIDER.md) | Six original cadets, mesh-optimized glTF models, blended poses, contact solvers and secondary motion |
+| [Riders](RIDER.md) | Eleven riders, supplied portraits, mesh-optimized glTF models, blended poses, contact solvers and secondary motion |
 | [World](WORLD.md) and [scene](src/scene) | Terrain, academy, weather, wind, rock, course mechanisms, lighting and postprocessing |
 | [Dragons](src/drake) | Skinned creatures, wings, flight, landing and the summit sequence |
 | [Sound](SOUND.md) | Original score, spatial effects, mixer, browser activation and soundtrack generation |
@@ -69,6 +73,6 @@ The runtime uses TypeScript, Three.js and WebGL 2. The same mathematical surface
 
 ## Art and research
 
-This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. The chapter research used published summaries of chapters 10 and 11. [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule. The requested mechanics and dimensions guided the playable layout. The game has its own cadets, dialogue, academy, heraldry, dragon designs, animation and music.
+This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. The chapter research used published summaries of chapters 10 and 11. [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule. The requested mechanics and dimensions guided the playable layout. The rider likenesses are based on the eleven portraits supplied for this project. The game has its own academy, heraldry, dragon designs, animation and music.
 
 [ASSETS.md](ASSETS.md) records external inputs. The complete distribution notices are in [public/credits.txt](public/credits.txt). Retain attribution when publishing captures of the landscape. The optional asset workshops are documented in the rider, world and sound notes. [Stone and wood](tools/stone.mjs), [scan packing](tools/pack-scans.mjs), [dragon materials](tools/drake-hide.mjs) and [compact texture generation](tools/compact.mjs) are also included. No workshop downloads run during play.

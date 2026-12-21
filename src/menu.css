@@ -151,17 +151,6 @@ output{width:3.4em;font-size:.83em;text-align:right;color:#f7dca9;font-variant-n
 kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:linear-gradient(#eee2cd14,#eee2cd05);border:1px solid #f1e6ce73;box-shadow:0 1px 0 #e4d6b85c;
  padding:.12em .49em;color:#f8e8ca;font:520 .68em var(--caps);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
 .credits .crest-rule{margin-bottom:1em}
-.picker .pages{display:flex;align-items:center;flex:1}
-.rider{width:90%;text-align:center}
-#rider-count{letter-spacing:.28em;color:var(--gold);font:450 .72em var(--caps)}
-.choose-row,.pips{display:flex;align-items:center;justify-content:center}
-.choose-row{justify-content:space-between;margin:1em 0}
-.choose-row h3{font:480 min(2.63vw,5.1dvh) var(--caps)}
-.choose-row .utility:last-child svg{transform:rotate(180deg)}
-.pips{margin:1em 0 2.9em}
-.pips button{width:1.72em;height:1.7em}
-.pips button::before{content:'';width:8px;height:8px;border:solid 1px #dcb575a6;transform:rotate(45deg)}
-.pips button.current::before,.pips button.active::before{background:var(--gold)}
 .suspend .pages{overflow:visible}
 .suspend .back{display:none}
 .where{font-style:italic}
@@ -202,16 +191,10 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .utilities{font-size:16px;top:calc(var(--edge-y) - .2em)}
  #screen::before{background:linear-gradient(90deg,#040608ed 0%,#06080bbe 100%)}
  [data-screen=home] #screen::before{background:linear-gradient(90deg,#020307cf,#0b0c1085 47%,#06070917),linear-gradient(0deg,#020305b6,transparent 34%,transparent 64%,#090b127d)}
- [data-screen=riders] #screen::before{background:linear-gradient(0deg,#010407ec,transparent 66%,#06090d75)}
  .folio{width:84vw;left:8vw;top:7.5dvh;height:84dvh}
  .folio h2,.score h2{font-size:min(7.4vw,4.8dvh)}
  .pages{font-size:clamp(16px,2.15dvh,21px)}
  .score{width:86vw}
- .picker .pages{align-items:flex-end;margin-left:0;padding:0}
- .rider{width:100%;background:linear-gradient(0deg,#1112,transparent)}
- .choose-row h3{font-size:6vw}
- .pips{margin:1em 0}
- .rider .primary{font-size:4.5vw}
 }
 @media(max-height:580px) and (orientation:landscape){
  :root{--menu-w:min(39vw,83dvh);--edge-y:max(4dvh,env(safe-area-inset-top));--edge-x:max(4vw,env(safe-area-inset-left))}
@@ -224,7 +207,6 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .folio h2{font-size:6.55dvh}
  .pages,.back{font-size:clamp(13px,3.57dvh,18px)}
  .cadet,.utility{font-size:13px}
- .picker{width:42vw}
  .suspend .menu{gap:0}
  .suspend .menu button{min-height:7dvh}
  .score{width:min(49vw,450px);left:max(4.5vw,env(safe-area-inset-left));max-height:94dvh}
@@ -252,7 +234,5 @@ kbd {display:inline-block;vertical-align:middle;border-radius:3px;background:lin
  .lobby .menu{margin-top:2.8dvh}
  .lobby .menu button,.lobby .menu .ruling~button{min-height:min(8.25dvh,25px)}
  .summary{font-size:11px}
- .pips{margin:1em auto 1.45em}
- .picker .pages{padding-block:0}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

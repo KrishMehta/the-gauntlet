@@ -7,15 +7,16 @@ const base=fileURLToPath(new URL('../../tools/rider/.work/',import.meta.url))
 mkdirSync(base,{recursive:true})
 
 function checkModel(key,model,low){
+  assert.equal(model.kit,'Kit'+key.split('-')[1],key+' fitted equipment')
   assert.equal(model.bones,46,key+' skeleton')
   for(const property of ['topology','shared','translucent','blade','restored','shadows']){
     assert.ok(model[property],key+' '+property)
   }
   assert.equal(model.glError,0,key+' WebGL error')
   assert.ok(model.tris>0 && model.tris<=(low?20000:125000),key+' triangle budget')
-  // One test floor, seven surface draws, and up to four shadow draws.
-  assert.ok(model.calls>1 && model.calls<=(low?8:12),key+' draw calls')
-  assert.equal(model.ghostCalls,15,key+' ghost depth and color passes')
+  // One test floor, eight surface draws, and up to five shadow draws.
+  assert.ok(model.calls>1 && model.calls<=(low?9:14),key+' draw calls')
+  assert.equal(model.ghostCalls,17,key+' ghost depth and color passes')
 }
 
 function checkIdle(key,test){
@@ -92,6 +93,10 @@ function checkMotion(key,test){
   for(const step of test.crossing){
     assert.ok(step.angle<46 && step.distance<351,key+' discontinuity at '+step.from+' '+step.frame+' '+step.joint)
   }
+  for(const {fps,angle,distance} of test.approaches){
+    const factor=60/fps
+    assert.ok(angle<46*factor && distance<351*factor,key+' step on first post at '+fps+' fps')
+  }
 }
 
 const server=await createServer({server:{host:'127.0.0.1',port:5959,hmr:false},logLevel:'warn',cacheDir:'tools/rider/.work/cache'})
@@ -125,6 +130,9 @@ try{
       const stats=window.render({})
       const parts=rider.group.children.filter(n=>n.isSkinnedMesh)
       const rendered=parts.filter(p=>p.visible)
+      const kits=rendered.filter(p=>p.name.startsWith('Kit'))
+      if(kits.length!==1)throw new Error('Expected a single equipment set')
+      const kit=kits[0].name
       const tris=rendered.reduce((sum,p)=>sum+p.geometry.index.count/3,0)
       const materials=parts.map(p=>p.material)
       const topology=parts.every(p=>p.skeleton===parts[0].skeleton&&p.geometry.attributes.skinWeight.count===p.geometry.attributes.position.count)
@@ -147,18 +155,22 @@ try{
       const restored=parts.every((p,i)=>p.material===materials[i])
       const shadows=low?parts.every(p=>!p.castShadow):rendered.some(p=>p.castShadow)
       const gl=window.gl.getContext()
-      return {tris,renderedTris:stats.tris,calls:stats.calls,ghostCalls:ghost.calls,bones:parts[0].skeleton.bones.length,
+      return {kit,tris,renderedTris:stats.tris,calls:stats.calls,ghostCalls:ghost.calls,bones:parts[0].skeleton.bones.length,
         topology,shared,translucent,blade,restored,shadows,glError:gl.getError()}
     }
     async function costume(){
       const rider=window.rider
       const parts=rider.group.children.filter(n=>n.isSkinnedMesh)
+      const gear=parts.filter(p=>/^(?:Uniform|Kit\d+|HeldBlade|StowedGrip)$/.test(p.name))
+      const gearTriangles=()=>gear.reduce((n,p)=>n+p.geometry.index.count/3,0)
+      const originalCost=gearTriangles()
       const original=parts.map(m=>m.geometry)
       const maps=parts.map(m=>m.material.map)
       const now=performance.now()
       await rider.setLowCostume(true)
       const loadMs=Math.round((performance.now()-now)*10)/10
       const test=renderAsset(false)
+      const reducedCost=gearTriangles()
       const materials=parts.every((m,i)=>m.material.map===maps[i])
       const changed=parts.filter((m,i)=>m.geometry!==original[i]).map(m=>m.name).sort()
       rider.setGhost(true)
@@ -167,13 +179,23 @@ try{
       rider.setGhost(false)
       await Promise.all([rider.setLowCostume(true),rider.setLowCostume(false)])
       const restored=parts.every((m,i)=>m.geometry===original[i])
-      return {test,loadMs,materials,changed,masks,restored}
+      return {test,loadMs,materials,changed,masks,restored,originalCost,reducedCost}
     }
-    for(const index of [0,1,2,3,4,5]){
+    for(const index of [0,1,2,3,4,5,6,7,8,9,10]){
       await window.select(index)
       out['hero-'+index]=renderAsset(false)
       out['costume-'+index]=await costume()
       const rider=window.rider
+      const face=rider.group.getObjectByName('Face')
+      const expression=()=>face.morphTargetInfluences[face.morphTargetDictionary.Smile]
+      window.render({pose:{portrait:true}})
+      const portrait=expression()
+      window.render({state:'sprint'})
+      const running=expression()
+      window.render({state:'win'})
+      window.render({state:'win'})
+      out['smile-'+index]={portrait,running,summit:expression()}
+      window.render({})
       const test=measure(rider)
       const idle=[]
       for(let i=0;i<24;i++)idle.push(test.sample({state:'idle',wind:.72},18))
@@ -184,7 +206,7 @@ try{
        headY:range(idle.map(s=>s.head[1])),headZ:range(idle.map(s=>s.head[2])),
        valid:idle.every(s=>s.valid)
       }
-      if(index>1)continue
+      if(index!==0&&index!==2)continue
       const cases={}
       out['actions-'+index]=cases
       const pose=(state,l,r,extra={})=>({state,leftHand:vector(l),rightHand:vector(r),...extra})
@@ -260,12 +282,34 @@ try{
         rider.update(1/60,{state:'move',speed:4.2,phase:t*Math.PI*2})
         return rider.stridePhase
       })
+      // The incoming step depends on all movement since the last checkpoint.
+      // Start the same real sprint with a range of different leading feet.
+      cases.approaches=[]
+      for(const fps of [60,30]){
+        let angle=0,distance=0
+        for(let n=0;n<80;n++){
+          for(let i=0;i<8+n%29;i++)rider.update(1/60,{state:'move',speed:2.3+5*(n%19)/18})
+          for(const step of rollovers(rider,fps)){
+            angle=Math.max(step.angle,angle)
+            distance=Math.max(step.distance,distance)
+          }
+        }
+        cases.approaches.push({fps,angle,distance})
+      }
     }
-    for(const index of [0,1,2,3,4,5]){
+    for(const index of [0,1,2,3,4,5,6,7,8,9,10]){
       await window.select(index,true)
       out['low-'+index]=renderAsset(true)
     }
     out.memory={...window.gl.info.memory,namedTextures:aliases.size}
+    // Reusing parsed portraits must repopulate their GPU data, including
+    // the embedded facial morph textures, without leaking abandoned ones.
+    for(const i of [0,7,6,0,10]){
+      await window.select(i,true)
+      const fresh=renderAsset(true)
+      if(fresh.glError||!fresh.shared||fresh.kit!=='Kit'+i)throw Error('Reselect '+i)
+    }
+    out.revisit={...window.gl.info.memory,namedTextures:aliases.size}
     return out
    })
    writeFileSync(base+'metrics.json',JSON.stringify(results,null,2))
@@ -273,18 +317,23 @@ try{
    console.log('CPU microseconds per rider update including matrices',results['actions-0'].micros)
    console.log('Shared GPU resources',results.memory)
    assert.deepEqual(issues,[])
-   for(const index of [0,1,2,3,4,5]){
+   for(const index of [0,1,2,3,4,5,6,7,8,9,10]){
      checkModel('hero-'+index,results['hero-'+index],false)
+     const smile=results['smile-'+index]
+     assert.equal(smile.portrait,[1,2,10].includes(index)?1:0,'portrait expression '+index)
+     assert.ok(smile.running<.01&&smile.summit>.9,'expression responds to play and finish '+index)
      const swap=results['costume-'+index]
      checkModel('costume-'+index,swap.test,false)
-     assert.deepEqual(swap.changed,['HeldBlade','StowedGrip','Uniform'])
+     assert.deepEqual(swap.changed,['HeldBlade','Kit'+index,'StowedGrip','Uniform'])
      assert.ok(swap.restored && swap.materials && swap.masks,'costume swap '+index)
-     assert.ok(results['hero-'+index].renderedTris-swap.test.renderedTris>=129000,'costume savings '+index)
+     assert.ok(swap.reducedCost<=swap.originalCost*.25,'reduce equipment geometry by at least 75% for '+index)
      checkModel('low-'+index,results['low-'+index],true)
      checkIdle('idle-'+index,results['idle-'+index])
    }
-   for(const index of [0,1])checkMotion('actions-'+index,results['actions-'+index])
-   assert.ok(results.memory.geometries<=80 && results.memory.textures<=80,'shared assets after all presets')
-   console.log('Passed six full and six reduced models, both body rigs and all action fixtures.')
+   for(const index of [0,2])checkMotion('actions-'+index,results['actions-'+index])
+   assert.ok(results.memory.geometries<=48 && results.memory.textures<=28,'only visible face resources should remain resident')
+   assert.ok(results.memory.namedTextures<=48,'shared clothing, skin and hair maps')
+   assert.deepEqual(results.revisit,results.memory,'returning to the same rider releases unused GPU resources')
+   console.log('Passed eleven full and eleven reduced models, both body rigs and all action fixtures.')
  }finally{await browser.close()}
 }finally{await server.close()}

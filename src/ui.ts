@@ -1,7 +1,8 @@
 import { type Device } from './input'
 import { Echo, Journal, type Settings, modeNames, clock } from './progress'
-import { presets } from './rider/pose'
-import { numerals, saves, clamp, type Checkpoint } from './sim/course'
+import { LIAM, presets } from './rider/pose'
+import { Roster } from './rider/roster'
+import { numerals, saves } from './sim/course'
 import type { Mode, Run } from './sim/game'
 import { wordmark, icon, wingArrow, crestRule, type Glyph } from './glyphs'
 import { crest } from './emblem'
@@ -39,6 +40,8 @@ export class Interface{
   stack:Screen[]=[]
   device:Device='keys'
   selection=0
+  readonly roster=new Roster()
+  bonusEarned=false
   private loadingRider?:Promise<boolean>
   private riderFailed=false
   run?:Run
@@ -81,6 +84,14 @@ export class Interface{
       if(this.screen==='cinema'){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();this.hooks.skip()}
         return
+      }
+      if(this.screen==='riders'){
+        if(e.code==='KeyV'){this.act('model');return}
+        if(e.code==='KeyZ'&&this.roster.model){this.roster.toggleZoom();return}
+        if(this.roster.model&&(e.code==='KeyA'||e.code==='KeyD')){
+          this.roster.yaw+=(e.code==='KeyA'?-1:1)*Math.PI/6
+          return
+        }
       }
       if(e.code==='PageDown'||e.code==='PageUp'){
         const content=document.querySelector<HTMLElement>('.pages,.score')
@@ -158,8 +169,13 @@ export class Interface{
       else if(item.type==='checkbox')item.checked=!item.checked
       else d>0?item.stepUp(3):item.stepDown(3)
       item.dispatchEvent(new Event('input',{bubbles:true}))
-    }else if((command==='left'||command==='right')&&this.screen==='riders')this.act(command==='left'?'prev':'next')
-    else this.highlight(els[(k+(command==='up'||command==='left'?-1:1)+els.length)%els.length],true)
+    }else if((command==='left'||command==='right')&&this.screen==='riders'){
+      this.act(command==='left'?'prev':'next')
+      // After cycling, Enter or the gamepad's primary button confirms the
+      // visible rider. On a locked preview it stays on the same portrait.
+      const target=this.journal.canRide(this.selection)?'[data-act=choose]':'.pips .current'
+      this.highlight($('screen').querySelector<HTMLElement>(target)!,true)
+    }else this.highlight(els[(k+(command==='up'||command==='left'?-1:1)+els.length)%els.length],true)
   }
   back(){
     if(this.screen==='paused'){this.hooks.resume();return}
@@ -178,7 +194,9 @@ export class Interface{
     this.hooks.sfx('select')
     if(action.startsWith('cp-'))return this.hooks.start('practice',Number(action.slice(3)))
     if(action.startsWith('rider-')){
-      this.selection=clamp(Number(action.slice(6)),0,presets.length-1)
+      const next=Number(action.slice(6))
+      if(!Number.isInteger(next)||!presets[next]||next===this.selection)return
+      this.selection=next
       this.preview();return
     }
     switch(action){
@@ -202,8 +220,14 @@ export class Interface{
       case 'riders':
         this.selection=this.journal.data.settings.preset
         this.show('riders',true);return
+      case 'reward':
+        if(this.screen!=='results'||!this.bonusEarned||!this.journal.canRide(LIAM))return
+        this.selection=LIAM
+        this.show('riders',true)
+        this.preview();return
       case 'next':case 'prev':
         this.selection=(this.selection+(action==='next'?1:-1)+presets.length)%presets.length;this.preview();return
+      case 'model':if(!this.riderFailed&&this.journal.canRide(this.selection))this.roster.toggle();return
       case 'choose':void this.choose();return
       case 'skip':this.hooks.skip();return
       case 'tips':case 'buttons':this.helpTab=action==='tips'?1:0;this.render();return
@@ -212,6 +236,7 @@ export class Interface{
     }
   }
   private async choose(){
+    if(!this.journal.canRide(this.selection))return
     if(this.riderFailed)this.preview()
     const choice=this.selection
     // A quick confirmation during loading stays on the picker until the
@@ -223,20 +248,28 @@ export class Interface{
     this.show('home')
   }
   private preview(){
+    this.riderFailed=false
+    const locked=!this.journal.canRide(this.selection)
+    this.roster.show(this.selection,locked)
+    if(locked){
+      this.loadingRider=undefined
+      return
+    }
     const pending=this.loadingRider=this.hooks.select(this.selection)
     const label=$('screen').querySelector<HTMLElement>('[data-act=choose] span')!
-    this.riderFailed=false
     label.textContent='Loading rider'
     pending.then(ok=>{
       if(pending!==this.loadingRider||this.screen!=='riders')return
       this.loadingRider=undefined
       this.riderFailed=!ok
-      if(!ok)$('rider-count').textContent='Could not load'
+      $('roster').classList.toggle('ready',ok)
+      if(!ok){
+        $('rider-count').textContent='Could not load'
+        if(this.roster.model)this.roster.toggle()
+        $('roster').querySelector<HTMLButtonElement>('[data-act=model]')!.hidden=true
+      }
       label.textContent=ok?'Select rider':'Try again'
     })
-    $('rider-name').textContent=presets[this.selection].name
-    $('rider-count').textContent='0'+(this.selection+1)+' / 0'+presets.length
-    $('screen').querySelectorAll('.pips button').forEach((b,n)=>b.classList.toggle('current',n===this.selection))
   }
   private updateUtilities(){
     const muted=this.journal.data.settings.muted
@@ -281,14 +314,6 @@ export class Interface{
      <div class="levels">${saves.map(s=>`<button data-act="cp-${s.id}" ${s.id>unlocked?'disabled':''}>
       ${wingArrow}<em>${numerals[s.row]}</em><span>${s.name}</span>${s.id>unlocked?icon('lock'):s.id===unlocked&&s.id>0?'<small>Latest</small>':''}</button>`).join('')}</div>`)
   }
-  private riders(){
-    return this.panel('Choose rider','First-year cadets',`
-    <div class="rider"> <div id="rider-count" aria-live="polite">0${this.selection+1} / 0${presets.length}</div>
-      <div class="choose-row">${utility('prev','back','Previous rider')}<h3 id="rider-name">${presets[this.selection].name}</h3>${utility('next','back','Next rider')}</div>
-      <div class="pips">${presets.map((p,i)=>`<button class="${i===this.selection?'current':''}" data-act="rider-${i}" aria-label="${p.name}"></button>`).join('')}</div>
-      ${button('choose','Select rider','primary')}
-    </div>`,'picker')
-  }
   private settings(){
     const s=this.journal.data.settings
     type K=keyof Settings
@@ -318,7 +343,7 @@ export class Interface{
     return this.panel('Credits','The Gauntlet',`<div class="field credits">
       ${crestRule}
       <h4>Inspiration</h4><p>An independent fan game inspired by <i>Fourth Wing</i> by Rebecca Yarros. Unofficial and unaffiliated with the author or publisher.</p>
-      <h4>Art &amp; engineering</h4><p>Original course, riders, dragons, animation and score created for this game. Rendered with Three.js.</p>
+      <h4>Art &amp; engineering</h4><p>Rider models adapted from supplied character portraits. Original course, dragon designs, animation and score. Rendered with Three.js.</p>
       <h4>Landscape &amp; materials</h4><p>Alpine terrain adapted from swissALTI3D, ©swisstopo. Rock, wood, masonry, iron and vegetation scans from Poly Haven, CC0.</p>
       <h4>Cadets</h4><p>Facial mesh, eyes and skin textures adapted from MakeHuman Community CC0 assets, facial motion targets by Mika Suominen.</p>
       <h4>Orchestra &amp; sound</h4><p>Versilian Studios, VSCO 2 Community Edition. Kenney, Impact Sounds and RPG Audio. CC0. National Park Service, Yellowstone Sound Library.</p>
@@ -353,6 +378,7 @@ export class Interface{
     return `<section class="score"><small>${modeNames[r.mode]}</small>
     <h2>${won?'The summit':'Run ended'}</h2>${crestRule}
     <div class="summary"><div class="final-clock">${clock(r.total)}</div><p>${info}</p>
+    ${won&&this.bonusEarned?this.roster.reward():''}
     ${this.table(entries)}${r.mode==='trial'?this.table(list):''}</div>
     <div class="options">${button('again',won?'Run again':'Try again','primary')}${button('stats','Run records')}${button('home','Main menu')}</div>
     </section>`
@@ -369,13 +395,14 @@ export class Interface{
       case 'paused':out=this.pause();break
       case 'settings':out=this.settings();break
       case 'help':out=this.help();break
-      case 'riders':out=this.riders();break
+      case 'riders':out=this.roster.markup(this.selection,!this.journal.canRide(LIAM));break
       case 'credits':out=this.credits();break
       case 'stats':out=this.stats();break
       case 'results':case 'failed':out=this.report();break
       case 'cinema':out=button('skip','Skip','skip');break
     }
     el.innerHTML=out
+    if(screen==='riders')this.roster.bind(action=>this.act(action))
     const primary=el.querySelector('.primary')??el.querySelector('.levels button:not(:disabled)')??el.querySelector('button:not(:disabled)')
     if(primary&&screen!=='settings')primary.classList.add('active')
     el.querySelectorAll<HTMLInputElement>('input').forEach(i=>this.range(i))

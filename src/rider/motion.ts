@@ -1,7 +1,8 @@
 import { Bone, Euler, Matrix4, Quaternion, Vector3, type Group, type Skeleton, type SkinnedMesh } from 'three'
+import { postures } from './posture'
 import { mantleStep } from './mantle'
 import { movingFloor, settleBoot } from './support'
-import { POST_GAP, zAt } from '../sim/course'
+import { POST_GAP, getDeck, zAt } from '../sim/course'
 import type { Contact, RiderPose, RiderState } from './pose'
 
 const tau = Math.PI * 2
@@ -19,6 +20,7 @@ const sideLabel = (s: number) => s === 1 ? 'R' : 'L'
 const sides = [-1, 1] as const
 const bindArm = .424
 const boot = .086
+const firstPost = getDeck('post0')
 const heldPoses = new Set<RiderState>(['hang', 'swing', 'climb', 'pull', 'brace', 'dagger', 'rope', 'slide'])
 
 type Arc = RiderPose['ramp']
@@ -167,7 +169,7 @@ export class Motion {
   private landingAge = 0
   private breathClock = 0
   private grips: (Grip | undefined)[] = []
-  constructor(private readonly group: Group, skeleton: Skeleton, parts: SkinnedMesh[], index: number) {
+  constructor(private readonly group: Group, skeleton: Skeleton, parts: SkinnedMesh[], private readonly index: number) {
     for (const bone of skeleton.bones) {
       this.bones[bone.name] = new Joint(bone, bone.parent instanceof Bone ? this.bones[bone.parent.name] : undefined)
     }
@@ -188,7 +190,8 @@ export class Motion {
     this.previous = state
     this.time += dt
     const t = this.time
-    if (pose.leftHand || pose.rightHand || pose.leftFoot || pose.rightFoot || movingFloor(pose.support)) {
+    const approach = pose.support?.deck.id === 'spinBase'
+    if (pose.leftHand || pose.rightHand || pose.leftFoot || pose.rightFoot || movingFloor(pose.support) || approach) {
       this.group.updateWorldMatrix(true, false)
       this.inverse.copy(this.group.matrixWorld).invert()
     }
@@ -206,8 +209,11 @@ export class Motion {
     const run = envelope(1.52, 3.86, this.speed)
     const sprint = envelope(4.23, 7.13, this.speed)
     let cadence = .69 + .265 * min(2, this.speed) + .091 * max(0, this.speed - 2) + .223 * run
-    const post = pose.support?.deck.form === 'post' ? pose.support.deck : undefined
-    const crossing = post && pose.phase == null ? envelope(4.37, 5.72, this.speed)
+    // Find a leading foot on the run-up. Waiting until the hips cross the
+    // first axle can pull a trailing boot off the flat deck in one frame.
+    const post = approach ? firstPost : pose.support?.deck.form === 'post' ? pose.support.deck : undefined
+    const lead = approach ? envelope(-1.85, -.65, this.group.matrixWorld.elements[14] - zAt(firstPost.row, firstPost.a)) : 1
+    const crossing = post && pose.phase == null ? lead * envelope(4.37, 5.72, this.speed)
       * envelope(.67, .92, -this.group.matrixWorld.elements[10]) : 0
     cadence = mix(cadence, this.speed / (2 * POST_GAP), crossing)
     this.stride = (this.stride + dt * tau * cadence * envelope(.035, .23, this.speed)) % tau
@@ -252,6 +258,7 @@ export class Motion {
     const relief = w.win * (1 - envelope(.17, 1.62, this.age))
     const wind = clamp(pose.wind ?? .36)
     return {
+      portrait: pose.portrait && state === 'idle' ? postures[this.index] : undefined,
       t, w, state, vy, walk, run, sprint, cadence, stride, phase, lean, fatigue, gripStress,
       breathe, tuck, flight, climbing, inputL, inputR, bar, swing, slope, pull, land, stumble,
       press, relief, wind, arc: pose.ramp, grounded, lateral: clamp(pose.strafe ?? 0, -1, 1),
@@ -446,14 +453,22 @@ export class Motion {
     b.Chest.local(-forward * .67 + breathe * 1.61 + quake, -yaw * 1.48 - twist + .010 * cos(t * 1.22),
       -.13 * lean + .027 * w.balance * sin(t * 3.4) + .10 * w.pull * press)
     const lookUp = (.038 + .026 * cos(.51 * t)) * w.idle + .213 * ascent + .134 * w.swing - .27 * w.fall + .12 * w.win - relief * .24
-    b.Neck.local(forward * .39 - .022 + .012 * cos(t) + lookUp * .4, .022 * sin(t * .82), .07 * lean)
-    b.Head.local(forward * .36 + .018 * sin(t * .85) + lookUp * .6, yaw * .62 + .054 * sin(t * .74),
-      .066 * lean + .011 * sin(.59 * t))
+    const glance = -.86 * (c.portrait?.turn ?? 0)
+    b.Neck.local(forward * .39 - .022 + .012 * cos(t) + lookUp * .4, .022 * sin(t * .82) + glance * .36, .07 * lean)
+    b.Head.local(forward * .36 + .018 * sin(t * .85) + lookUp * .6 + (c.portrait?.lift ?? 0),
+      yaw * .62 + .054 * sin(t * .74) + glance * .64, .066 * lean + .011 * sin(.59 * t) + (c.portrait?.tilt ?? 0))
   }
 
   private contact(side: number, c: Sample): Grip | undefined {
     const { state, pull, climbing } = c
     let target = side === 1 ? c.inputR : c.inputL
+    const arm = side > 0 ? c.portrait?.right : c.portrait?.left
+    if (!target && arm) {
+      const point = vec(...arm.wrist)
+      point.y += c.breathe * 1.2
+      return {target:point,rotation:gripFrame(side,vec(...arm.fingers),vec(...arm.palm)),
+        amount:arm.curl,weight:1,span:0,inset:0}
+    }
     if (!target && !heldPoses.has(state)) return
     let rotation: Quaternion
     let amount = .86
@@ -533,7 +548,7 @@ export class Motion {
       old.weight *= exp((c.state === 'pull' ? -17 : -25) * dt)
       if (old.weight > .025) contact = old
     }
-    this.grips[index] = contact
+    this.grips[index] = c.portrait ? undefined : contact
     const lock = contact?.weight ?? 0
     const high = contact ? envelope(1.33, 1.926, contact.target.y) * lock : 0
     const forward = contact ? envelope(-.066, -.32, contact.target.z) * lock : 0
@@ -570,7 +585,7 @@ export class Motion {
     if (w.slide) wrist.lerp(vec(side * .272, side > 0 ? .162 : .411, side > 0 ? .185 : -.138), w.slide)
     if (w.pull) wrist.lerp(origin.clone().add(vec(side * .198, -.266, -.245 + .108 * side)), w.pull * envelope(.547, .688, pull) * (1 - envelope(.78, 1, pull)))
     if (w.exhausted || relief) wrist.lerp(vec(side * .164, .624, -.199), w.exhausted + relief)
-    let grip = .207 + .614 * run + .029 * sin(t + side) * w.idle
+    let grip = (c.portrait?.curl ?? .207) + .614 * run + .029 * sin(t + side) * w.idle
     if (contact) {
       const palm = vec(-side * contact.inset, -contact.span, .002)
         .applyQuaternion(angles(0, 0, side * bindArm)).applyQuaternion(contact.rotation)
@@ -585,7 +600,8 @@ export class Motion {
         clavicle.bone.position.add(move)
         clavicle.origin()
       }
-      const elbow = c.state === 'rope' ? vec(side * 1.15, -.42, -.67) : vec(side * .884, -.318, .49)
+      const rest = side > 0 ? c.portrait?.right : c.portrait?.left
+      const elbow = rest ? vec(...rest.elbow) : c.state === 'rope' ? vec(side * 1.15, -.42, -.67) : vec(side * .884, -.318, .49)
       pole.lerp(elbow, lock)
       grip = mix(grip, contact.amount, lock)
     }
@@ -648,7 +664,7 @@ export class Motion {
       if (ids.Look != null) weight[ids.Look] = .23 * sin(.65 * t) * w.idle
         + .57 * (w.hang + w.rope + w.climb + w.dagger) - .42 * (walk + w.jump)
       if (ids.Breathe != null) weight[ids.Breathe] = min(1, .14 + c.fatigue * .71 + run * .27) * (.62 + .38 * cos(this.breathClock))
-      if (ids.Smile != null) weight[ids.Smile] = w.win * (1 - c.relief)
+      if (ids.Smile != null) weight[ids.Smile] = c.portrait?.smile ?? w.win * (1 - c.relief)
     }
   }
 

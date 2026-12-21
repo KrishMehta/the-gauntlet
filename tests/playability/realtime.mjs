@@ -22,6 +22,7 @@ const {go,page,browser,shot,errors,close}=game
 const audio=process.env.AUDIO?await installSoundCapture(page):null
 const stamps=[]
 const stream=process.env.VIDEO?await page.context().newCDPSession(page):null
+const cast=process.env.FILM_RIDERS?(await import('./film-riders.mjs')).showcase(page):null
 const frameDir=join(output,label+'-frames')
 if(stream){
   mkdirSync(frameDir,{recursive:true})
@@ -43,9 +44,11 @@ try{
     await page.locator('[data-key=quality]').selectOption(quality)
     await page.locator('[data-act=back]').click()
   }
+  await cast?.prepare()
   await page.waitForTimeout(850)
   if(stream)await stream.send('Page.startScreencast',{format:'jpeg',quality:94,maxWidth:width,maxHeight:height,everyNthFrame:1})
   const start=audio?await audio.start(join(output,label+'.wav'),{overwrite:true}):null
+  await cast?.before()
   if(audio)await page.waitForTimeout(3310)
   const platform=await page.evaluate(()=>{
     const gl=document.querySelector('canvas').getContext('webgl2')
@@ -109,6 +112,7 @@ try{
   if(finish==='cinema')await page.waitForTimeout(11800)
   await shot(label)
   const data=await page.evaluate(()=>({firstForward:window.firstForward,frames:window.telemetry,screen:document.body.dataset.screen,rec:JSON.parse(localStorage.getItem('gauntlet.v1'))?.stats}))
+  if(data.screen==='results')await cast?.after()
   const capture=audio?await audio.stop():null
   if(stream){
     await stream.send('Page.stopScreencast')
@@ -117,7 +121,7 @@ try{
   const buttons=inputs.slice(0,drift.length).map(({keys,tick},i)=>({
     at:Math.round((tick-intro+drift[i])/120*1000),keys
   }))
-  const report={stamps,mode,width,height,quality,label,channel,start,capture,drift,buttons,platform,...data}
+  const report={stamps,mode,width,height,quality,label,channel,start,capture,drift,buttons,platform,...data,cast:cast?.marks}
   writeFileSync(join(output,label+'.json'),JSON.stringify(report))
   for(const phase of ['play','cinema']){
     const ts=data.frames.filter(f=>f[1]===phase&&f[0]>data.firstForward&&f[3]!=='00:00.00')

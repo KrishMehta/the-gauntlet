@@ -54,7 +54,7 @@ export function floorTests(rider: Rider, checks: ReturnType<typeof measure>) {
   return out
 }
 
-export function rollovers(rider: Rider) {
+export function rollovers(rider: Rider, fps: 30 | 60 = 60) {
   const group = rider.group
   const run = new Run('practice',saves.findIndex(s=>s.name==='Spinning Posts'))
   const input = {...neutral(),forward:1,sprint:true,yaw:Math.PI}
@@ -63,13 +63,13 @@ export function rollovers(rider: Rider) {
   }))
   const orientation = new Quaternion(), point = new Vector3()
   const out = []
-  for (let i=-60; i<146; i++) {
-    if(i>=0){run.tick(input);run.tick(input)}
+  for (let i=-fps; i<146*fps/60; i++) {
+    if(i>=0)for(let tick=0;tick<120/fps;tick++)run.tick(input)
     group.position.copy(run.p)
     group.rotation.y = run.yaw
     if(!run.floor)throw new Error('Lost the sprint line on post '+run.s)
     const {deck}=run.floor
-    rider.update(1/60,{state:i<0?'idle':'move',speed:run.speed,balance:run.lean,slope:run.tilt,support:{deck,time:run.time}})
+    rider.update(1/fps,{state:i<0?'idle':'move',speed:run.speed,balance:run.lean,slope:run.tilt,support:{deck,time:run.time}})
     group.updateMatrixWorld(true)
     for(const item of joints){
       const {bone,last} = item

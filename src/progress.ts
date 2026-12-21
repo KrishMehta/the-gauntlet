@@ -1,6 +1,6 @@
 import { clamp, wrap, saves, type Point } from './sim/course'
 import type { Run, Mode } from './sim/game'
-import { type RiderPose, type RiderState, presets } from './rider/pose'
+import { type RiderPose, type RiderState, presets, LIAM } from './rider/pose'
 export const STORE_KEY='gauntlet.v1'
 const ECHO_KEY=STORE_KEY+'.echo'
 export interface Settings {
@@ -38,12 +38,12 @@ export class Journal {
       const settings=this.data.settings
       for(const k of Object.keys(settings)as (keyof Settings)[]){
         const value=saved.settings?.[k]
-        if(typeof value!==typeof settings[k])continue
+        if(k==='preset'||typeof value!==typeof settings[k])continue
         if(typeof value==='number'){
           const lo=k==='quality'?-1:k==='sensitivity'?.25:0
-          const hi=k==='quality'?3:k==='sensitivity'?2.8:k==='preset'?presets.length-1:1
+          const hi=k==='quality'?3:k==='sensitivity'?2.8:1
           const n=trimNumber(value,lo,hi,0)
-          Object.assign(settings,{[k]:k==='quality'||k==='preset'?Math.round(n):n})
+          Object.assign(settings,{[k]:k==='quality'?Math.round(n):n})
         }else if(typeof value==='boolean')Object.assign(settings,{[k]:value})
       }
       this.data.unlocked=Math.trunc(trimNumber(saved.unlocked,0,saves.length-1,0))
@@ -55,7 +55,16 @@ export class Journal {
         if(r&&Number.isFinite(r.time)&&r.time>0&&Array.isArray(r.splits)&&r.splits.length===5&&r.splits.every((v:unknown,i:number)=>typeof v==='number'&&Number.isFinite(v)&&v>0&&v<=(r.time+.001)&&(!i||v>r.splits[i-1])))
           current.best={time:r.time,splits:r.splits,penalties:trimNumber(r.penalties,0,r.time,0),date:trimNumber(r.date,0,1e14,0)}
       }
+      // Restore only after validating the records that grant the bonus rider.
+      const savedRider=saved.settings?.preset
+      if(this.canRide(savedRider))settings.preset=savedRider
     }catch{this.persistent=false}
+  }
+  canRide(index:number){
+    if(!Number.isInteger(index)||index<0||index>=presets.length)return false
+    // A best is saved only for a run from the start. Finishes also include
+    // checkpoint practice, so that count cannot be used for this award.
+    return index!==LIAM||Object.values(this.data.stats).some(record=>!!record.best)
   }
   save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(this.data));this.persistent=true}catch{this.persistent=false}}
   finish(run:Run,track:Echo,fullCourse:boolean){
@@ -94,7 +103,8 @@ export class Echo {
      if(!r.samples.every((s:unknown,i:number)=>Array.isArray(s)&&s.length===10&&s.every(Number.isFinite)
        &&s[0]>=0&&s[0]<=best.time*1000+1&&(!i||s[0]>r.samples[i-1][0])&&states[s[5]/1000]!==undefined
        &&s.slice(1,4).every(v=>Math.abs(v)<1e6)))return false
-     this.preset=clamp(r.preset,0,presets.length-1);this.samples=r.samples;this.index=0
+     if(!presets[r.preset])return false
+     this.preset=r.preset;this.samples=r.samples;this.index=0
      return true
    }catch{return false}
  }

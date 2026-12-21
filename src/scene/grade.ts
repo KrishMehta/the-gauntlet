@@ -34,6 +34,7 @@ uniform vec2 frustum;
 uniform vec3 sunScreen;
 uniform float aspect;
 uniform float strength;
+uniform float portrait;
 float zAt(vec2 uv) {
   float d=texture2D(surface,uv).x;
   return lens.x*lens.y/(lens.y-d*(lens.y-lens.x));
@@ -74,10 +75,30 @@ float shafts(vec2 d,float facing){
  }
  return light*.014*sunScreen.z*facing;
 }
+// A shallow lens in the model viewer. Reject taps on the rider so a bright
+// sky cannot smear a dark strand of hair or a blade across the silhouette.
+vec3 rackFocus(vec3 sharp,float z,float seed){
+ if(portrait==0.)return sharp;
+ float plane=mix(3.12,1.42,portrait);
+ if(z<plane)return sharp;
+ float blur=smoothstep(plane,plane+3.3,z);
+ float radius=mix(.0041,.009,portrait)*blur;
+ vec2 dir=vec2(cos(6.283*seed),sin(6.283*seed));
+ vec3 sum=sharp;
+ float weight=1.;
+ for(int k=0;k<16;k++){
+    vec2 uv=vUv+dir*vec2(1./aspect,1.)*radius*sqrt((float(k)+1.)/16.);
+    float w=smoothstep(plane-.10,plane+.22,zAt(uv));
+    sum+=texture2D(radiance,uv).rgb*w;
+    weight+=w;
+    dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+ }
+ return sum/weight;
+}
 void main(){
  float z=zAt(vUv);
  float r=noise(gl_FragCoord.xy);
- vec3 value=texture2D(radiance,vUv).rgb;
+ vec3 value=rackFocus(texture2D(radiance,vUv).rgb,z,r);
  float contact=occlusion(z,r);
  value*=contact;
  value+=texture2D(bloom,vUv).rgb*.21;
@@ -112,7 +133,7 @@ export class Grade{
  private readonly y=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  private readonly blur=pass(blur,{source:{value:this.hdr.texture},stepSize:{value:new T.Vector2()},cut:{value:1}})
  private readonly grade=pass(finish,{radiance:{value:this.hdr.texture},surface:{value:this.hdr.depthTexture},bloom:{value:this.y.texture},
-   lens:{value:new T.Vector2()},pixel:{value:new T.Vector2()},frustum:{value:new T.Vector2()},sunScreen:{value:V()},aspect:{value:1},strength:{value:1}})
+   lens:{value:new T.Vector2()},pixel:{value:new T.Vector2()},frustum:{value:new T.Vector2()},sunScreen:{value:V()},aspect:{value:1},strength:{value:1},portrait:{value:0}})
  private readonly enabled:boolean
  private allocated=false
  private size=new T.Vector2()
@@ -124,7 +145,7 @@ export class Grade{
    this.output.add(this.model)
    this.blur.toneMapped=false
  }
- render(scene:T.Scene,camera:T.PerspectiveCamera,q:number){
+ render(scene:T.Scene,camera:T.PerspectiveCamera,q:number,portrait=0){
    const renderer=this.renderer
    if(!this.enabled||q<2){
      if(this.allocated){
@@ -151,6 +172,7 @@ export class Grade{
    u.source.value=this.x.texture;u.cut.value=0;u.stepSize.value.set(0,1.3/this.x.height)
    renderer.setRenderTarget(this.y);renderer.render(this.output,this.screen)
    const g=this.grade.uniforms
+   g.portrait.value=portrait
    g.aspect.value=camera.aspect
    g.pixel.value.set(1/w,1/h)
    g.frustum.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5])

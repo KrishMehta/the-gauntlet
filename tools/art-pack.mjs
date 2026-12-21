@@ -46,6 +46,10 @@ export function assembleArt(dir='public') {
     if(key.startsWith('rider/')){
       const file=key.split('/')[1]
       if(file.startsWith('hide'))return file.includes('-low')?'leather-light':'leather'
+      // The six potential background cadets share one transfer. Additional
+      // low-detail faces are only needed when racing that rider's ghost.
+      const low=file.match(/^(?:head|face)-(\d+)-low\./)
+      if(low&&![0,1,2,3,4,6].includes(+low[1]))return 'visitor-'+low[1]
       if(file.includes('-low.'))return 'cadets'
       if(file.startsWith('uniform'))return file.slice(0,-4)
       const face=file.match(/^(?:head|face)-(\d+)\./)

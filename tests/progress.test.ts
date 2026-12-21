@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {beforeEach,test} from 'node:test'
 import {Journal,Echo,STORE_KEY,clock} from '../src/progress'
 import {plan} from '../tools/route'
+import {presets,LIAM} from '../src/rider/pose'
 
 const memory=new Map<string,string>()
 const local={
@@ -60,6 +61,51 @@ test('only a faster full trial updates the saved ghost and each mode keeps its o
  }
  assert.equal(ghost.sample(99),undefined)
 })
+test('the ten starting riders keep their order and only a full course unlocks Liam',()=>{
+ assert.deepEqual(presets.map(p=>p.name),["Violet Sorrengail","Rhiannon Matthias","Ridoc Gamlyn","Sawyer Henrick","Jack Barlowe","Dain Aetos","Imogen Cardulo","Bodhi Durran","Xaden Riorson","Garrick Tavis","Liam Mairi"])
+ assert.equal(LIAM,10)
+ const journal=new Journal()
+ assert.deepEqual(presets.map((_,i)=>journal.canRide(i)),Array(10).fill(true).concat(false))
+ assert.equal(journal.canRide(-1),false)
+ assert.equal(journal.canRide(11),false)
+ assert.equal(journal.canRide(3.5),false)
+ journal.data.unlocked=8
+ const last=plan({mode:'practice',checkpoint:8}).r
+ assert.equal(journal.finish(last,new Echo(),false),false)
+ assert.equal(journal.data.stats.practice.finishes,1)
+ assert.equal(journal.canRide(LIAM),false)
+ journal.data.settings.preset=LIAM
+ journal.save()
+ const restored=new Journal()
+ assert.equal(restored.data.settings.preset,0)
+ assert.equal(restored.canRide(LIAM),false)
+ assert.equal(restored.data.unlocked,8)
+})
+for(const mode of ['practice','trial','presentation'] as const){
+ test('first '+mode+' finish and pre-update saves unlock the bonus rider on this device',()=>{
+   const journal=new Journal()
+   const{r,done}=plan({mode})
+   assert.ok(done)
+   assert.ok(journal.finish(r,new Echo(),true))
+   assert.ok(journal.canRide(LIAM))
+   const restored=new Journal()
+   assert.ok(restored.canRide(LIAM))
+   restored.data.settings.preset=LIAM
+   restored.save()
+   assert.equal(new Journal().data.settings.preset,LIAM)
+   // Even an old personal best is sufficient. A partial course or bad
+   // record with a missing ascent must not count.
+   const old=JSON.parse(memory.get(STORE_KEY)!)
+   old.settings.preset=2
+   old.stats[mode].best.date=1234567890000
+   memory.set(STORE_KEY,JSON.stringify(old))
+   assert.ok(new Journal().canRide(LIAM))
+   old.stats[mode].best.splits.pop()
+   memory.set(STORE_KEY,JSON.stringify(old))
+   assert.equal(new Journal().canRide(LIAM),false)
+ })
+}
+
 test('ghost interpolation uses the shortest turn and hides gaps from penalties',()=>{
  const track=new Echo()
  track.samples=[[0,0,0,0,3130,0,0,0,0,0],[68,100,130,0,-3130,0,0,0,0,0],[30136,110,220,0,-3100,0,0,0,0,0]]
@@ -74,11 +120,11 @@ test('corrupt data, denied storage and full disks never prevent play',()=>{
  assert.equal(fresh.persistent,false)
  fresh.save()
  assert.equal(fresh.persistent,true)
- memory.set(STORE_KEY,JSON.stringify({settings:{quality:23,music:-.7,preset:9,hints:'x'},unlocked:88,stats:{trial:{attempts:-2,best:{time:3,splits:[6,6,3,5,4]}}}}))
+ memory.set(STORE_KEY,JSON.stringify({settings:{quality:23,music:-.7,preset:99,hints:'x'},unlocked:88,stats:{trial:{attempts:-2,best:{time:3,splits:[6,6,3,5,4]}}}}))
  const sanitized=new Journal()
  assert.equal(sanitized.data.settings.quality,3)
  assert.equal(sanitized.data.settings.music,0)
- assert.equal(sanitized.data.settings.preset,5)
+ assert.equal(sanitized.data.settings.preset,0)
  assert.equal(sanitized.data.settings.hints,true)
  assert.equal(sanitized.data.unlocked,8)
  assert.equal(sanitized.data.stats.trial.best,undefined)

@@ -73,7 +73,7 @@ try{
  console.log('Full trial and cinematic skip passed',r.total,echo.samples.length,'ghost frames')
  await reload()
  assert.deepEqual(await getState(),complete)
- assert.equal(await page.locator('[data-act=riders]').innerText().then(t=>t.toLowerCase().includes('iria moss')),true)
+ assert.equal(await page.locator('[data-act=riders]').innerText().then(t=>t.toLowerCase().includes('jack barlowe')),true)
  await open('settings','settings')
  assert.equal(await page.locator('[data-key=muted]').isChecked(),true)
  assert.equal(await page.locator('[data-key=quality]').inputValue(),'2')

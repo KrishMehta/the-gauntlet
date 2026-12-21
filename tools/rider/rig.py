@@ -1,4 +1,4 @@
-"""Shared bind skeleton for both cuts of the cadet uniform and all six heads."""
+"""Shared bind skeleton for both cuts of the cadet uniform and all eleven heads."""
 import numpy as np
 from mesh import Z,turn,V,ease
 

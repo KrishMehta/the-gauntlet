@@ -13,6 +13,8 @@ export type RiderState = 'idle' | 'move' | 'jump' | 'fall' | 'land' | 'balance' 
 
 export interface RiderPose {
   state?: RiderState
+  /** Use the rider's individual resting stance in the character viewer. */
+  portrait?: boolean
   /** Horizontal speed and signed vertical velocity, in metres per second. */
   speed?: number
   vertical?: number
@@ -41,11 +43,18 @@ export interface RiderPose {
   rightFoot?: Contact
 }
 
+// Slot numbers also identify the saved rider, recorded ghost, and mesh set.
 export const presets = [
-  { name: 'Aster Vale', body: 'f' },
-  { name: 'Darian Holt', body: 'm' },
-  { name: 'Sen Vey', body: 'f' },
-  { name: 'Oren Aras', body: 'm' },
-  { name: 'Iria Moss', body: 'f' },
-  { name: 'Tarin Ro', body: 'm' },
+  { name: 'Violet Sorrengail', body: 'f' },
+  { name: 'Rhiannon Matthias', body: 'f' },
+  { name: 'Ridoc Gamlyn', body: 'm' },
+  { name: 'Sawyer Henrick', body: 'm' },
+  { name: 'Jack Barlowe', body: 'm' },
+  { name: 'Dain Aetos', body: 'm' },
+  { name: 'Imogen Cardulo', body: 'f' },
+  { name: 'Bodhi Durran', body: 'm' },
+  { name: 'Xaden Riorson', body: 'm' },
+  { name: 'Garrick Tavis', body: 'm' },
+  { name: 'Liam Mairi', body: 'm' },
 ] as const
+export const LIAM = 10

@@ -26,6 +26,12 @@ final class Climb: XCTestCase {
            XCTFail("Did not enter the title screen")
            return
         }
+        // On a new simulator Safari can show its own first-use tip over
+        // the bottom right of the page, covering the rider selector.
+        if safari.staticTexts["View Bookmarks, Share Menu and Open Tabs"].exists {
+            let dismiss = safari.buttons["xmark.circle.fill"].firstMatch
+            if dismiss.exists { dismiss.tap() }
+        }
         sleep(1)
         record("menu")
         for item in ["Begin","Practice","Presentation Day","Time Trial","How to Play","Settings","Credits","Change rider"] {
@@ -45,6 +51,44 @@ final class Climb: XCTestCase {
         }
         let area=safari.windows.firstMatch
         let origin=area.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0))
+        // WebKit exposes buttons with aria-pressed as switches.
+        func control(_ name: String) -> XCUIElement {
+            let toggle = web.switches[name]
+            return toggle.exists ? toggle : button(name)
+        }
+        func tapButton(_ name: String, timeout: Double = 7) {
+            let item = control(name)
+            XCTAssertTrue(item.waitForExistence(timeout:timeout),name)
+            origin.withOffset(CGVector(dx:item.frame.midX,dy:item.frame.midY)).tap()
+        }
+        tapButton("Change rider")
+        XCTAssertTrue(web.switches.firstMatch.waitForExistence(timeout:7) || button("Liam Mairi").exists)
+        for name in ["Violet Sorrengail", "Rhiannon Matthias", "Ridoc Gamlyn", "Sawyer Henrick",
+                     "Jack Barlowe", "Dain Aetos", "Imogen Cardulo", "Bodhi Durran",
+                     "Xaden Riorson", "Garrick Tavis", "Liam Mairi"] {
+            XCTAssertTrue(control(name).waitForExistence(timeout:6),name)
+        }
+        sleep(1)
+        record("riders")
+        tapButton("Liam Mairi")
+        sleep(1)
+        record("honor")
+        XCTAssertFalse(button("Select rider").exists)
+        XCTAssertTrue(web.staticTexts.allElementsBoundByIndex.contains{$0.label.contains("been my honor")})
+        tapButton("Imogen Cardulo")
+        XCTAssertTrue(button("Select rider").waitForExistence(timeout:25))
+        sleep(1)
+        record("portrait")
+        tapButton("View in 3D")
+        XCTAssertTrue(button("View portrait").waitForExistence(timeout:6))
+        sleep(1)
+        record("model")
+        tapButton("Select rider")
+        XCTAssertTrue(button("Change rider").waitForExistence(timeout:6))
+        XCTAssertTrue(button("Imogen Cardulo").exists)
+        sleep(1)
+        record("imogen")
+        print("PASS mobile Safari, eleven portraits, locked tribute, 3D preview and selection")
         let practice=button("Practice").frame
         // In landscape, Safari includes offscreen decoration in the first
         // button's accessibility frame. The next row has the correct height.

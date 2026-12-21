@@ -218,17 +218,18 @@ def hair():
     pack(Image.fromarray(field(diffuse)),'groom',80)
     pack(Image.fromarray(field(normal)),'groom-n',77)
 
-SKINS=['young_lightskinned_female_diffuse','young_darkskinned_male_diffuse',
-       'young_lightskinned_female_diffuse3','young_lightskinned_male_diffuse',
-       'young_darkskinned_female_diffuse','young_lightskinned_male_diffuse3']
-
 def skin():
-    for i,src in enumerate(SKINS):
-        # Only the UV rectangle with head details is needed at runtime.
-        subprocess.run(['cwebp','-quiet','-crop','1280','352','768','1416','-q','90','-m','5',CACHE/(src+'.png'),'-o',OUT/f'face-{i}.webp'],check=True)
-    for name in ['eyebrow001','eyebrow005','eyelashes03']:
-        size=256
-        subprocess.run(['cwebp','-quiet','-resize',str(size),str(size),'-q','91',CACHE/(name+'.png'),'-o',OUT/(name+'.webp')],check=True)
+    from complexion import SKINS,complexion,brow
+    for i in range(len(SKINS)):
+        pack(complexion(i),f'face-{i}',90)
+    for name in ['eyebrow001','eyebrow005']:
+        # The CC0 source PNG shares the runtime map's stem. Keep the baked
+        # intermediate separate so repeat builds always read the same file.
+        path=CACHE/('tint-'+name+'.png')
+        brow(name).save(path,compress_level=1)
+        subprocess.run(['cwebp','-quiet','-m','5','-q','91','-sharp_yuv',path,'-o',OUT/(name+'.webp')],check=True)
+    name='eyelashes03'
+    subprocess.run(['cwebp','-quiet','-resize','256','256','-q','91',CACHE/(name+'.png'),'-o',OUT/(name+'.webp')],check=True)
 
 def irises():
     # Paired iris charts. A dark limbal ring and radial crypts sit behind
@@ -239,7 +240,7 @@ def irises():
     left=x<y
     xx=x-np.where(left,centers[0,0],centers[1,0])
     yy=y-np.where(left,centers[0,1],centers[1,1])
-    r=np.hypot(xx,yy)/.117
+    r=np.hypot(xx,yy)/.127
     theta=np.arctan2(yy,xx)
     wave=noise(rng,r.shape,1.35)
     arc=theta+.036*wave
@@ -247,19 +248,28 @@ def irises():
     ring=.86+.17*np.sin(r*14+wave*.84)+fibres+.11*wave
     shade=.78-.14*np.minimum(1.,yy/.128)**2
     sclera=np.array([.824,.793,.746])*(.93+.09*shade+.026*wave)[...,None]
-    for i,color in enumerate(((.299,.394,.326),(.348,.198,.113),(.284,.168,.094),(.241,.357,.424),(.437,.274,.153),(.255,.121,.067))):
-        inner=ease(.719,.433,r+.021*wave)[...,None]
-        base=((1.-inner)*np.asarray(color)+inner*np.array([.42,.285,.167]))*ring[...,None]
+    # Each pair has a distinctive outer iris and an inner ring of pigment.
+    colours=[
+        ('6d7747','99682d'), ('4b3023','67442a'), ('542e1e','7f4b2c'),
+        ('72643e','987437'), ('7797ac','617776'), ('543b27','815435'),
+        ('708057','8e7944'), ('744124','985728'), ('41281f','6f4325'),
+        ('6d744c','936531'), ('5c80a4','597787')
+    ]
+    for i,(outer,centre) in enumerate(colours):
+        color=np.array(list(bytes.fromhex(outer)))/255.
+        inner_color=np.array(list(bytes.fromhex(centre)))/255.
+        inner=ease(.649,.402,r+.031*wave+.025*np.sin(31.*theta))[...,None]
+        base=((1.-inner)*color+inner*inner_color)*ring[...,None]
         edge=ease(.994,.852,r)[...,None]
         iris=.048*(1.-edge)+base*edge
-        pupil=ease(.314,.35,r+.005*wave)[...,None]
+        pupil=ease(.37,.414,r+.005*wave)[...,None]
         iris=np.array([.038,.030,.033])*(1.-pupil)+iris*pupil
         blend=ease(.948,1.028,r)[...,None]
         image=(1.-blend)*iris+blend*sclera
         pack(Image.fromarray(field(image)),f'eyes-{i}',93)
 
 def pores():
-    # A subtle normal field shared by the six face charts. No lighting is
+    # A subtle normal field shared by the rider charts. No lighting is
     # painted onto the skin. The shape follows the scene's actual sun.
     rng=np.random.default_rng(94459)
     size=(768,384)

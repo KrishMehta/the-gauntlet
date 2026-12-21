@@ -28,6 +28,8 @@ git clone --single-branch --branch main git@github.com:KrishMehta/krishvmehta.co
 (cd .work/site && node scripts/build.mjs)
 node tools/site-check.mjs baseline .work/site/dist
 node tools/check-appearance.mjs before
+# For an update, use the verified production checkout before staging.
+node tools/carry-forward.mjs .work/site/dist
 node tools/stage.mjs
 node tools/release-check.mjs
 node tests/playability/delivery.mjs .work/site/dist
@@ -36,10 +38,13 @@ node tests/playability/interruptions.mjs
 (cd .work/site && node --test scripts/healy.test.mjs)
 SITE=.work/site/dist npm run test:inputs
 SITE=.work/site/dist npm run test:course
+SITE=.work/site/dist npm run test:roster
 SITE=.work/site/dist node --import tsx tests/playability/session.mjs
 ```
 
 The stage script checks the repository, validates the asset subtree, saves the previous game under `.work/previous-bundles/`, builds the site and hashes the public files. It performs no push. The standard browser suites require Chrome, Firefox and WebKit as described in [QA-INPUT.md](../QA-INPUT.md).
+
+The [carry-forward script](../tools/carry-forward.mjs) preserves the immutable build and asset URLs used by the previous live entry point. An open tab can still request a different rider during deployment. Only files reachable from that page are carried forward and an existing URL must contain identical bytes. The new page requests only its own dependencies. Omit this step on an initial release. For the rider update and its foot placement fix, two releases went live in one session. The final build retains the dependencies for both earlier tabs. To reproduce it exactly, run the script once for a clean site build of `6a3b3f5` and once for `cd80568` after `npm run build:website` and before staging. Keep any build under active test on disk unchanged until its test completes. The six-to-eleven rider upgrade can be reproduced with `SITE=.work/site/dist node --import tsx tests/playability/upgrade.mjs path/to/previous/dist`.
 
 Before publishing, check the live project and branch again. Inspect the diff and make a fresh local clone of the candidate commit. Run the site build and tests there and use `node tools/release-check.mjs path/to/clean/dist`. A real checkout respects the website's existing CRLF rule for its DM Sans license. Publish through the existing main-branch integration only after verifying that the site has not changed in the meantime. Keep the website source checkout separate from the game release clone.
 

@@ -5,7 +5,8 @@ import {Eyrie} from './drake'
 import {Grade} from './scene/grade'
 import {ContactShadow} from './scene/contact'
 import { Rigging } from './scene/rigging'
-import { presets } from './rider/pose'
+import { postures } from './rider/posture'
+import { presets, LIAM } from './rider/pose'
 import { type RiderPose, type Rider, createRider, setRiderTextureQuality } from './rider'
 import { Run, STEP, type Mode } from './sim/game'
 import { saves, clamp, wrap, WHEEL, face, RAMP, LIP, type Point } from './sim/course'
@@ -18,7 +19,7 @@ import { Controls } from './input'
 import { Hud } from './hud'
 const menuPos={x:2.47,y:-.017,z:-1.86}
 const wheelPos={x:0,y:WHEEL.y,z:-WHEEL.s}
-const cadetOrder=[1,2,4,3,5]
+const cadetOrder=[1,2,6,3,4]
 const cadetPos=[
  [-2.23,2.72,-.43],
  [1.86,3.24,.52],
@@ -163,6 +164,7 @@ export class Game{
    }
  }
  async select(index:number){
+   if(!this.journal.canRide(index))return false
    const token=++this.changeToken
    if(index===this.riderIndex)return true
    try{
@@ -200,10 +202,13 @@ export class Game{
  view(screen:Screen,prev:Screen){
    this.input.enable(screen==='play')
    if(isLobby(screen)){
-     this.menu=true;this.ui.run=undefined
+     this.menu=true
+     // The first summit award can open the roster and return to this run.
+     if(screen!=='riders')this.ui.run=undefined
      if(this.ghost)this.ghost.group.visible=false
      this.canvas.style.filter=''
    }
+   if(screen==='results')this.menu=false
    if(screen==='play'){this.menu=false;this.acc=0}
    if(this.menu!==isLobby(prev)||screen==='play')this.costume()
  }
@@ -226,6 +231,7 @@ export class Game{
    this.fullCourse=this.run.checkpoint===0
    this.ui.run=this.run
    this.ui.best=false
+   this.ui.bonusEarned=false
    this.hud.init(this.run)
    this.effects.start()
    this.track=new Echo();this.fastest=new Echo()
@@ -279,6 +285,7 @@ export class Game{
          this.dead=.001;this.hud.note(r.fallReason,'',.92)
          break
        case 'finish':
+         this.ui.bonusEarned=this.fullCourse&&!this.journal.canRide(LIAM)
          this.ui.best=this.journal.finish(r,this.track,this.fullCourse)
          this.cinema=0
          this.ui.show('cinema')
@@ -302,11 +309,13 @@ export class Game{
    let p:Point
    const selector=this.ui.screen==='riders'
    this.stage.portrait(selector)
+   g.visible=!selector||(this.ui.roster.model&&this.ui.selection===this.riderIndex)
    if(this.menu){
+     const zoom=selector?this.ui.roster.frame(dt,this.input.padLook.x,this.input.padLook.y,this.settings.reducedMotion):0
      g.position.copy(menuPos)
-     g.rotation.y=selector?PI*.81+Math.sin(this.clock*.52)*.78:-.97+Math.sin(this.clock*.16)*.09
-     this.rider.update(dt,{state:'idle',wind:.72})
-     this.lens.title(this.settings.reducedMotion?2:this.clock,menuPos,selector)
+     g.rotation.y=selector?PI-.39+postures[this.riderIndex].turn+this.ui.roster.yaw:-.97+Math.sin(this.clock*.16)*.09
+     this.rider.update(dt,{state:'idle',wind:.72,portrait:selector})
+     this.lens.title(this.settings.reducedMotion?2:this.clock,menuPos,selector,zoom)
      p=menuPos
    }else{
      g.position.copy(r.p)
@@ -419,7 +428,7 @@ export class Game{
    }
    this.sound.update(dt,this.soundFrame())
    this.events()
-   this.grade.render(this.stage.scene,this.lens.camera,this.quality)
+   this.grade.render(this.stage.scene,this.lens.camera,this.quality,this.ui.screen==='riders'?this.ui.roster.focus:0)
    this.adapt(this.prevReal?(performance.now()-this.prevReal)*.001:diff);this.prevReal=performance.now()
    requestAnimationFrame(this.loop)
  }

@@ -1,0 +1,225 @@
+"""Build skin and eyebrow PBR maps from the local CC0 reference set.
+
+All design work is in calibrated millimetres on the wearable head mesh.
+The offline bake samples those fields in both UV islands, including across
+their boundary under the ears. No projections or decals run in the game.
+"""
+import numpy as np
+from PIL import Image
+from numba import njit
+from scipy.ndimage import gaussian_filter, distance_transform_edt
+
+from face import Face, SIZE, FACE_RECT, NECK_RECT, EXPRESSION, wound
+from mesh import CACHE, ease
+
+LIGHT_F='young_lightskinned_female_diffuse'
+DARK_F='young_darkskinned_female_diffuse'
+LIGHT_M='young_lightskinned_male_diffuse'
+SKINS=[LIGHT_F,DARK_F,LIGHT_M+'3',LIGHT_M,LIGHT_M,LIGHT_M+'3',
+       LIGHT_F+'3',LIGHT_M,LIGHT_M,LIGHT_M+'3',LIGHT_M]
+
+
+@njit(cache=True)
+def raster(points,pixels,tri,w,h):
+    # Recover the skin position at each texel by inverse mapping triangles.
+    atlas=np.zeros((h,w,3),dtype=np.float32)
+    for a,b,c in tri:
+        ax,ay=pixels[a]-.5
+        bx,by=pixels[b]-.5
+        cx,cy=pixels[c]-.5
+        det=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay)
+        if abs(det)<1.e-8:continue
+        for y in range(int(np.ceil(min(ay,by,cy))),1+int(max(ay,by,cy))):
+            for x in range(int(np.ceil(min(ax,bx,cx))),1+int(max(ax,bx,cx))):
+                u=((x-ax)*(cy-ay)-(y-ay)*(cx-ax))/det
+                v=((y-ay)*(bx-ax)-(x-ax)*(by-ay))/det
+                if u<0 or v<0 or u+v>1:continue
+                for i in range(3):
+                    atlas[y,x,i]=points[a,i]*(1-u-v)+points[b,i]*u+points[c,i]*v
+    return atlas
+
+
+def brow(name):
+    # The original hair albedo is jet black. Retain its wisps and their
+    # relative shades, with colour supplied by each rider's vertex tint.
+    im=Image.open(CACHE/(name+'.png')).convert('RGBA')
+    rgba=np.array(im)
+    shade=.77+.23*ease(0,35,rgba[:,:,0].astype(float))
+    rgba[:,:,:3]=np.rint(shade[:,:,None]*255).astype('uint8')
+    rgba[:,:,3]=np.minimum(255,rgba[:,:,3]*1.15)
+    return Image.fromarray(rgba).resize((256,256),Image.Resampling.LANCZOS)
+
+
+def complexion(index):
+    f=Face(index)
+    source=Image.open(CACHE/(SKINS[index]+'.png')).convert('RGB')
+    image=np.concatenate([np.asarray(source.crop(rect),dtype='f')
+                          for rect in (FACE_RECT,NECK_RECT)])
+    _,tri,p,pixels,deep=f.chart()
+    assert np.all((pixels>1)&(pixels<np.asarray(SIZE)-1))
+    coord=raster(p*1000,pixels,tri[~deep[tri].any(1)],*SIZE)
+    valid=coord[:,:,1]>0
+    details(f,image,valid,coord)
+    # Extend map edges into the gutter to avoid bleeding at low mip levels.
+    dist,near=distance_transform_edt(~valid,return_indices=True)
+    fill=(dist>0)&(dist<12)
+    image[fill]=image[near[0,fill],near[1,fill]]
+    # Tiny dedicated swatches for the mouth lining and the tooth enamel.
+    image[1426:1478,16:68]=[121,52,48]
+    image[1426:1478,700:752]=[242,231,216]
+    return Image.fromarray(np.clip(image,0,255).astype('uint8'))
+
+
+def freckles(rng,uv,density,shape):
+    """Overlapping tiny freckles, grouped sun spots and larger birthmarks."""
+    result=np.zeros(shape,dtype='f')
+    for scale,rate,pigment in ((.51,.042,.22),(.94,.014,.23),(1.32,.004,.26),(1.86,.00065,.26)):
+        layer=np.zeros_like(result)
+        pick=rng.random(density.shape)<rate*density
+        layer[uv[0][pick],uv[1][pick]]=rng.uniform(.28,1.,pick.sum())
+        layer=gaussian_filter(layer,scale)
+        result+=layer*(2*np.pi*scale*scale)*pigment
+    return np.minimum(.48,result[uv])
+
+
+@njit(cache=True)
+def bristles(u,v,angle,length,width,height):
+    result=np.zeros((height,width),dtype=np.float32)
+    for i in range(len(u)):
+        steps=int(np.ceil(length[i]*1.8))
+        dx=np.cos(angle[i])*length[i]
+        dy=np.sin(angle[i])*length[i]
+        for n in range(1+steps):
+            t=n/steps
+            x=u[i]+dx*t
+            y=v[i]+dy*t
+            ix=int(x)
+            iy=int(y)
+            if ix<0 or ix+1>=width or iy<0 or iy+1>=height:continue
+            a=x-ix
+            b=y-iy
+            strength=1.-.58*t*t
+            result[iy,ix]=max(result[iy,ix],strength*(1-a)*(1-b))
+            result[iy+1,ix]=max(result[iy+1,ix],strength*(1-a)*b)
+            result[iy,ix+1]=max(result[iy,ix+1],strength*a*(1-b))
+            result[iy+1,ix+1]=max(result[iy+1,ix+1],strength*a*b)
+    return result
+
+
+def beard(rng,index,uv,x,y,z,lip,shape):
+    """Grade growth by anatomical region, then lay individual short hairs."""
+    amount=[0,0,.04,.14,0,1.,0,.045,.35,.19,.03][index]
+    a=abs(x)
+    sweep=lip-11.1+.0135*a*a
+    upper=ease(27,18,a)*ease(6.4,1.5,abs(sweep))
+    upper*=.57+.43*ease(.1,5,a)
+    corner=.63*ease(29,23,a)*ease(18,23,a)*ease(-12,-3,lip)*ease(11,4,lip)
+    centre=ease(11,6,a)*ease(-8,-13,lip)*ease(-24,-21,lip)
+    chin=ease(-11,-24,lip)*ease(-53,-37,lip)*ease(-50,-97,z)
+    jaw=ease(18,35,a)*ease(-24,-54,y+.8*(60-a))*ease(-119,-91,y)*ease(-46,-73,z)
+    side=ease(50,62,a)*ease(-9,-33,y)*ease(-86,-61,y)*ease(-46,-73,z)
+    growth=np.maximum.reduce([upper,corner,centre,chin,jaw,side])
+    growth*=ease(-39,-65,z)
+    # Leave the mucosal margin and earlobes completely clear.
+    clear=ease(.85,1.28,np.hypot(a/23.,(lip+.12)/8.75))
+    growth*=clear*ease(73,61,a)
+    if index==8:
+        growth*=.39+.61*ease(-39,-69,y)
+    # The face island is rotated. Its horizontal texture direction leads
+    # from the forehead toward the chin, with the whiskers sweeping out.
+    pick=rng.random(x.shape)<growth*(.035+.11*amount+.19*amount*upper)
+    angle=np.sign(x)*(.23+upper*1.07+side*.22)
+    angle=angle[pick]+rng.normal(0,.31,pick.sum())
+    length=rng.uniform(.8,2.9,pick.sum())*(.36+.99*amount**2)
+    roots=bristles(uv[1][pick].astype(float),uv[0][pick].astype(float),
+                   angle,length,shape[1],shape[0])
+    if index==8:roots=gaussian_filter(roots,.47)
+    hair=np.minimum(1.,roots[uv]*1.22)
+    density=(.403+.09*upper)*amount*growth
+    return density+(1.-density)*hair*(amount**.72)*.56*np.sqrt(growth)
+
+
+def relic(x,y,z):
+    """Tapered ink branches around the left side of the throat."""
+    azimuth=np.arctan2(-x,-z-19)*50+4.2-3.4*np.sin(.134*(y-1506))
+    line=np.zeros_like(x)
+    paths=[
+        # Each station is (height above the ground, arc around neck, radius).
+        [(1450,3,.2),(1474,17,3.4),(1496,25,2.),(1515,37,3.4),
+         (1530,53,3.1),(1548,62,1.3),(1565,66,.05)],
+        [(1471,39,.1),(1499,42,2.5),(1519,55,4.1),
+         (1539,62,2.2),(1565,66,.05)],
+        [(1474,70,.1),(1495,71,4.8),(1512,69,4.4),(1534,67,2.2),(1564,66,.05)],
+        [(1477,82,.1),(1503,81,2.6),(1515,76,1.7),(1534,69,.05)],
+        [(1495,14,.05),(1508,25,1.15),(1515,36,1.),(1524,45,.1)],
+        [(1517,23,.05),(1530,38,1.6),(1535,49,1.7),(1544,60,.05)],
+        [(1532,36,.05),(1540,47,1.0),(1548,55,.1)],
+    ]
+    from scipy.interpolate import PchipInterpolator
+    for path in paths:
+        h,arc,r=np.asarray(path).T
+        take=(y>h[0])&(y<h[-1])&(x<0)
+        target=PchipInterpolator(h,arc)(y[take])
+        width=PchipInterpolator(h,r)(y[take])
+        distance=np.abs(azimuth[take]-target)-width
+        line[take]=np.maximum(line[take],ease(.59,-.55,distance))
+    return line
+
+
+def details(f,image,valid,coord):
+    i=f.index
+    rng=np.random.default_rng(120093+i)
+    uv=np.nonzero(valid&(coord[:,:,2]<16))
+    x,h,z=coord[uv].T
+    y=h-f.joints['eye.R'][0,1]*1000
+    lip=h-f.points[474,1]*1000
+    a=abs(x)
+    front=ease(-66,-106,z)
+    eye=front*np.exp(-((a-31)/22)**2-((y-2)/10.5)**2)
+    cheek=front*np.exp(-((a-39)/24)**2-((y+26)/18)**2)
+    nose=front*np.exp(-(a/17)**2-((y+26)/18)**2)
+    # Warm capillaries on the cheeks and bridge of the nose. Vary exposure,
+    # eye shadow and lip tones between portraits while retaining the pores.
+    albedo=image[uv]
+    redness=[.09,.035,.047,.064,.17,.07,.108,.041,.059,.08,.071][i]
+    albedo*=1.-(redness*(cheek+nose*.82))[:,None]*np.array([.22,1.,.56])
+    shadow=[.15,.12,.15,.12,.17,.1,.33,.16,.21,.12,.12][i]
+    albedo*=1.-(eye*shadow)[:,None]*np.array([.95,1.,.89])
+    mouth=ease(26,18,a)*ease(11,6,abs(lip+.06*a))*front
+    albedo*=1.-(mouth*(.14 if not f.male else .074))[:,None]*[.36,1.,.29]
+    # Fine lines stay in the areas compressed by the smile or frown.
+    _,left,right,smile_l,smile_r=EXPRESSION[i]
+    joy=np.where(x<0,smile_l,smile_r)
+    dimple=np.exp(-((a-29)/3.8)**2-((lip-3)/6.4)**2)
+    fold=a-27.+.039*lip+.017*lip**2
+    smile_line=np.exp(-(fold/1.9)**2-((lip-10)/10.2)**2)
+    temple=np.exp(-((a-45)/7)**2-((y+5-.24*(a-44))/.75)**2)
+    brow=np.exp(-((a-2.1-.009*y*y)/1.17)**2-((y-12)/10.)**2)
+    worry=left+right
+    crease=joy*(.206*dimple+.112*smile_line+.143*temple)+.112*worry*brow
+    albedo*=1.-(crease*front)[:,None]
+    # Small clusters break up the otherwise even complexion, especially the
+    # dense band of freckles over Sawyer's nose and across the cheeks.
+    abundance=[.19,.035,.1,2.6,.09,.11,.17,.095,.092,.32,.25][i]
+    exposure=(.018+.74*cheek+.86*nose+
+              front*.19*np.exp(-((y-30)/24)**2))*ease(67,48,y)*(1-eye)*ease(-106,-68,y)
+    if i==3:
+        exposure*=.77+.25*ease(-12.,18.,y)
+        exposure+=front*.095*np.exp(-((y-29.)/19.)**2)
+    specks=freckles(rng,uv,exposure*abundance,image.shape[:2])
+    albedo*=1.-specks[:,None]*([.98,1.04,1.16] if i==3 else [.85,1.06,1.01])
+    if f.male and i!=4:
+        hair=beard(rng,i,uv,x,y,z,lip,image.shape[:2])
+        albedo*=1.-hair[:,None]*[.95,.91,.87]
+    if i==8:
+        # Dark, faded ink under the surface, visible above the collar.
+        ink=relic(x,h,z)
+        albedo*=1.-ink[:,None]*[.82,.69,.57]
+        # Raised pale scar with a muted pink margin and healed irregularities.
+        scale=ease(-26,-10,y)*ease(43,23,y)*front
+        d=wound(x,y)+rng.normal(0,.094,len(x))
+        rim=scale*ease(2.3,.33,abs(d))
+        albedo*=1.-rim[:,None]*[.22,.39,.31]
+        core=scale*ease(.98,.27,abs(d-.21))
+        albedo+=core[:,None]*[64,55,52]
+    image[uv]=albedo

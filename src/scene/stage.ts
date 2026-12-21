@@ -124,9 +124,9 @@ export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:
  const portrait=(active:boolean)=>{
    if(litPortrait===active)return
    litPortrait=active
-   rim.position.set(active?-.27:-.7,active?.32:.5,1)
+   rim.position.set(active?-.98:-.7,active?.49:.5,active?.67:1)
    rim.color.setHex(active?0xffe7ce:0xc4daf9)
-   rim.intensity=active?2.36:.68
+   rim.intensity=active?2.57:.68
  }
  return {scene,course,world,kit,sun,update,escarpment,setQuality,portrait}
 }

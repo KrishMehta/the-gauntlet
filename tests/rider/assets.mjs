@@ -1,6 +1,7 @@
 /** Check the deployed glTF streams directly, without any modelling cache. */
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { presets } from '../../src/rider/pose.ts'
 import { MeshoptDecoder } from 'meshoptimizer'
 
 const base = new URL('../../public/rider/',import.meta.url)
@@ -24,6 +25,14 @@ function inspect(name, cut) {
   const end = 20+bytes.readUInt32LE(12)
   const doc = JSON.parse(bytes.subarray(20,end).toString())
   assert.equal(bytes.readUInt32LE(end+4),0x004e4942,name)
+  if(name.startsWith('uniform-')){
+    assert.deepEqual(new Set(doc.meshes.map(mesh=>mesh.name)), new Set(['Uniform','StowedGrip','HeldBlade',
+      ...presets.flatMap(({body},i)=>body===cut?['Kit'+i]:[])]),name+' equipment')
+  }else{
+    const slot=Number(/^head-(\d+)/.exec(name)[1])
+    assert.ok(doc.images.some(im=>im.uri==='face-'+slot+(name.endsWith('-low.glb')?'-low':'')+'.webp'),name+' complexion')
+    assert.ok(doc.images.some(im=>im.uri==='eyes-'+slot+'.webp'),name+' eyes')
+  }
   const data = bytes.subarray(end+8)
   assert.equal(data.length,bytes.readUInt32LE(end),name)
   assert.equal(data.length,doc.buffers[0].byteLength,name)
@@ -86,7 +95,7 @@ function inspect(name, cut) {
 
 for(const level of ['','-low']){
   for(const cut of ['f','m'])inspect('uniform-'+cut+level+'.glb',cut)
-  for(let i=0;i<6;i++)inspect('head-'+i+level+'.glb',i%2?'m':'f')
+  for(const [i,{body}] of presets.entries())inspect('head-'+i+level+'.glb',body)
 }
 assert.deepEqual(used,files,'unused public rider data')
 console.log('Verified',files.size,'rider assets and',vertices,'weighted vertices.')

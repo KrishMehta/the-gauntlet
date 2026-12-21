@@ -2,7 +2,7 @@
 An independent, unofficial fan game inspired by Fourth Wing by Rebecca Yarros.
 No affiliation with or endorsement from the author or publisher.
 
-The riders, obstacle course, academy, dragons, animation, sound design, music and interface were created for this game. Selected source materials and software are credited below.
+The obstacle course, academy, dragon designs, animation, sound design, music and interface were created for this game. Selected source materials and software are credited below.
 
 ## The mountain
 
@@ -34,7 +34,9 @@ https://polyhaven.com/license
 * Sparse Grass, Amal Kumar. https://polyhaven.com/a/sparse_grass
 * Cliff Side, James Ray Cock, Jenelle van Heerden, Dario Barresi. https://polyhaven.com/a/cliff_side
 
-## Cadets
+## Riders
+
+The eleven rider portraits were supplied for this project. The menu displays web-optimized versions of that artwork. The 3D riders interpret the supplied designs in the style of the game. Character names and the line on Liam's locked portrait come from Rebecca Yarros's Fourth Wing. The portraits and characters are separate from the open-licensed base assets below.
 
 MakeHuman Community CC0 assets and morph targets supplied base facial and hand topology, rig references, eyes and skin detail. Facial motion targets by Mika Suominen. Custom outfits, hair, accessories, proportions, animation and materials.
 

@@ -51,10 +51,10 @@ try{
   await page.waitForTimeout(650)
   assert.equal(attempts('rider-1'),2)
   assert.equal(await saved(),4)
-  assert.equal(await page.locator('.cadet b').textContent(),'Iria Moss')
+  assert.equal(await page.locator('.cadet b').textContent(),'Jack Barlowe')
   await page.reload()
   await home()
-  assert.equal(await page.locator('.cadet b').textContent(),'Iria Moss')
+  assert.equal(await page.locator('.cadet b').textContent(),'Jack Barlowe')
   assert.deepEqual(errors,[])
   console.log('PASS an older failed portrait could not overwrite the successful selection')
   let letFail
@@ -76,7 +76,7 @@ try{
   await pick('choose')
   await home()
   assert.equal(await saved(),2)
-  assert.equal(await page.locator('.cadet b').textContent(),'Sen Vey')
+  assert.equal(await page.locator('.cadet b').textContent(),'Ridoc Gamlyn')
   assert.equal(attempts('rider-2'),3)
   assert.deepEqual(errors,[])
   console.log('PASS failed portrait preserved previous choice, retry loaded and saved correct model')
@@ -93,7 +93,25 @@ try{
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(650)
   assert.equal(await saved(),2)
-  assert.equal(await page.locator('.cadet b').textContent(),'Sen Vey')
+  assert.equal(await page.locator('.cadet b').textContent(),'Ridoc Gamlyn')
   assert.deepEqual(errors,[])
   console.log('PASS Back cancels a delayed choice')
+  // Break only the large artwork. The browser can still show the smaller
+  // copy belonging to this rider, switch into 3D and equip her fitted kit.
+  const large=/\/build\/imogen-(?!small-)[\w-]+\.webp$/
+  await page.route(large,route=>route.fulfill({status:200,body:Buffer.from('partial'),contentType:'image/webp'}))
+  await pick('riders')
+  await pick('rider-6')
+  await page.waitForFunction(()=>{
+    const image=document.querySelector('#portrait img:last-child')
+    return image?.naturalWidth===192&&image.src.includes('/imogen-small-')
+  },null,{timeout:7000})
+  await pick('model')
+  await page.locator('#roster.model.ready').waitFor()
+  await pick('choose')
+  await home()
+  assert.equal(await saved(),6)
+  assert.equal(await page.locator('.cadet b').textContent(),'Imogen Cardulo')
+  assert.deepEqual(errors,[])
+  console.log('PASS smaller portrait and model remain usable after a broken full portrait')
 }finally{await close();local.server.close()}

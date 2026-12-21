@@ -13,6 +13,7 @@ export default defineConfig(({mode})=>{
     outDir: mode==='website'?'.work/release':'dist',
     target: 'es2022',
     assetsDir: 'build',
+    assetsInlineLimit: 0,
     sourcemap: false,
     chunkSizeWarningLimit: 900,
     cssCodeSplit: false,

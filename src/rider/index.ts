@@ -22,6 +22,34 @@ export interface Rider {
 
 const library = new Map<string, Promise<THREE.Group>>()
 const textures = new Map<string, THREE.Texture>()
+// GLTF geometry can be shared by an onlooker and a Time Trial ghost. On the
+// last release, let Three free the buffers and its hidden morph data textures.
+// Keep the parsed assets for instant re-selection without another download.
+type HeadResource = THREE.Texture | THREE.BufferGeometry
+const resident = new Map<HeadResource, number>()
+function useHead(head: THREE.Group) {
+  const items = new Set<HeadResource>()
+  head.traverse(part => {
+    if (!(part instanceof THREE.SkinnedMesh)) return
+    items.add(part.geometry)
+    if (part.name === 'Face' || part.name === 'Eyes') {
+      const {map} = part.material as THREE.MeshStandardMaterial
+      if (map) items.add(map)
+    }
+  })
+  for (const item of items) resident.set(item, (resident.get(item) ?? 0) + 1)
+  return () => {
+    for (const item of items) {
+      const refs = resident.get(item)!
+      if (refs > 1) resident.set(item, refs - 1)
+      else {
+        resident.delete(item)
+        item.dispose()
+      }
+    }
+    items.clear()
+  }
+}
 const leather = new TieredTextures(2, url => url.replace(/hide(-[nr])?\.webp$/, 'hide$1-low.webp'), true)
 const manager = new THREE.LoadingManager().addHandler(/^hide(?:-[nr])?(?:-low)?\.webp$/, leather)
 manager.addHandler(/\.webp$/, new ArtSampler())
@@ -47,7 +75,7 @@ function asset(name: string): Promise<THREE.Group> {
             (costume && (!material.roughnessMap || !material.metalnessMap))) {
           throw new Error('Missing rider texture for ' + name + '/' + node.name)
         }
-        // The two cuts use one atlas and the six portraits share several
+        // The two cuts use one atlas and all portraits share several
         // charts. GLTFLoader's cache ends at each file, so intern these
         // textures across files before the renderer allocates GPU storage.
         for (const channel of ['map', 'normalMap', 'roughnessMap', 'metalnessMap'] as const) {
@@ -101,8 +129,16 @@ export async function createRider(preset = 0, background = false): Promise<Rider
   const [uniform, head] = await Promise.all([
     asset('uniform-' + presets[index].body + lod), asset('head-' + index + lod)
   ])
+  const releaseHead = useHead(head)
   const group = clone(uniform) as THREE.Group
   group.name = presets[index].name
+  // Both uniform cuts share their leather textures. Keep only the selected
+  // rider's equipment, including on lower-detail cadets and trial ghosts.
+  const unused: THREE.Object3D[] = []
+  group.traverse(part => {
+    if (part.name.startsWith('Kit') && part.name !== 'Kit' + index) unused.push(part)
+  })
+  for (const part of unused) part.removeFromParent()
   const primary = group.getObjectByName('Uniform') as THREE.SkinnedMesh
   const skeleton = primary.skeleton
   // All costume pieces and the portrait share a single skeleton. Geometry,
@@ -155,7 +191,7 @@ export async function createRider(preset = 0, background = false): Promise<Rider
       // Both levels have identical skin indices, inverse bind matrices and
       // atlas coordinates. Keep every live bone and facial morph untouched.
       parts.forEach((mesh, i) => {
-        if (!['Uniform','StowedGrip','HeldBlade'].includes(mesh.name)) return
+        if (!['Uniform','StowedGrip','HeldBlade','Kit' + index].includes(mesh.name)) return
         const alternate = reduced?.getObjectByName(mesh.name) as THREE.SkinnedMesh | undefined
         mesh.geometry = alternate?.geometry ?? originals[i]
         if (masks[i]) masks[i].geometry = mesh.geometry
@@ -189,6 +225,7 @@ export async function createRider(preset = 0, background = false): Promise<Rider
       ++costumeVersion
       group.removeFromParent()
       skeleton.dispose()
+      releaseHead()
       group.clear()
     },
   }

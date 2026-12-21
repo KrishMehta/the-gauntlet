@@ -29,7 +29,7 @@ assert.deepEqual(headers.slice(4),['packs','build'].map(dir=>({
 const bundle=scan(release)
 for(const src of bundle){
   if(src.startsWith('packs/'))assert.ok(src.endsWith('-'+hash(join(release,src)).slice(0,16)+'.bin'),src)
-  if(src.startsWith('build/'))assert.match(src,/-[a-zA-Z0-9_-]{8}\.(?:css|mjs|woff2)$/)
+  if(src.startsWith('build/'))assert.match(src,/-[a-zA-Z0-9_-]{8}\.(?:css|mjs|woff2|webp)$/)
   assert.ok(!/(secret|debug|^\.|\/\.|test|\.map$)/i.test(src),src)
   assert.match(src,/^(?:index\.html|mark\.svg|credits\.txt|(?:packs|rider|materials|world|drake|build|sounds)\/[a-zA-Z0-9_-]+\.(?:mjs|css|mp3|woff2|webp|bin|glb))$/)
 }

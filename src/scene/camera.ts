@@ -125,17 +125,20 @@ export class Lens {
     if(Math.abs(next-camera.fov)>.002){camera.fov=next;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld()
   }
-  title(t:number,center:Point,select=false){
+  title(t:number,center:Point,select=false,zoom=0){
     const camera=this.camera,aspect=camera.aspect,u=.5+.5*Math.sin(t*.115)
     const width=clamp(aspect/1.45,.48,1.23)
     const a=select?.39:.746+u*.147
-    const d=select?2.19:3.37+u*.21
-    const off=select?.16:.11
-    const lateral=(select?.28:.5)*width
-    const angle=a-lateral
-    const dist=d*Math.max(1,1.05/aspect)
-    camera.position.set(center.x-Math.sin(a)*dist,center.y+(select?1.404:1.577)+.028*Math.sin(t*.146),center.z+Math.cos(a)*dist)
-    target.set(center.x-lateral*1.71,center.y+(select?1.166:1.18),center.z-lateral*1.24)
+    // Tall screens put the controls below the portrait. Keep the head and
+    // shoulders high and centred when the player switches to the 3D view.
+    const tall=select&&aspect<=1
+    const scale=1-.603*zoom
+    const lateral=tall?0:(select?.28:.5)*width*scale
+    const dist=tall?2.58-1.41*zoom:(select?2.19*scale:3.37+u*.21)*Math.max(1,1.05/aspect)
+    const eye=select?1.437+.179*zoom:1.577
+    const focus=tall?.815+.506*zoom:select?1.166+.317*zoom:1.18
+    camera.position.set(center.x-Math.sin(a)*dist,center.y+eye+.028*Math.sin(t*.146)*scale,center.z+Math.cos(a)*dist)
+    target.set(center.x-lateral*1.71,center.y+focus,center.z-lateral*1.24)
     camera.lookAt(target);camera.fov=(select?45.5:48)+clamp(1-aspect)*12
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
   }

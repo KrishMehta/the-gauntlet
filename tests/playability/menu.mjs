@@ -12,21 +12,64 @@ async function selectRider(s,dev) {
   await dev.pick('riders')
   await s.screen('riders')
   const names=await s.page.locator('.pips button').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')))
-  assert.ok(names.length>=4 && new Set(names).size===names.length)
+  assert.equal(names.length,11)
+  assert.equal(names.at(-1),'Liam Mairi')
   const cycle=async dir=>{
     if(dev.type==='pad') await dev.press(dir==='next'?15:14)
     else await dev.pick(dir)
   }
+  const view=s.page.locator('#rider-view')
+  const box=await view.boundingBox()
+  const x=box.x+box.width*.69,y=box.y+box.height*.4
+  const swipe=async dir=>{
+    const start=x+(dir===1?-90:0)
+    if(dev.type==='touch'){
+      await dev.finger('touchStart',1,start,y)
+      await dev.finger('touchMove',1,start+dir*90,y)
+      await dev.finger('touchEnd',1)
+    }else{
+      await s.page.mouse.move(start,y)
+      await s.page.mouse.down()
+      await s.page.mouse.move(start+dir*90,y,{steps:6})
+      await s.page.mouse.up()
+    }
+    await s.frames(2)
+  }
+  if(dev.type!=='pad'&&dev.hasStick){
+    await swipe(-1)
+    assert.equal(await s.text('#rider-name'),names[1])
+    await swipe(1)
+    assert.equal(await s.text('#rider-name'),names[0])
+  }
+  if(dev.type==='keys')await s.keys('KeyV')
+  else await dev.pick('model')
+  await s.visible('#roster.model.ready .turn-help')
+  if(dev.type==='pad')await dev.look()
+  else{
+    if(dev.hasStick)await swipe(-1)
+    if(dev.type==='touch')await view.tap({position:{x:x-box.x,y:y-box.y}})
+    else {await s.keys('KeyA');await s.keys('KeyZ')}
+  }
+  await s.frames(6)
+  assert.equal(await s.text('#rider-name'),names[0],'rotating must not switch riders')
+  await s.photo('turn')
   await cycle('prev')
   const last=await s.text('#rider-name')
   assert.equal(last,names.at(-1))
+  assert.equal(await s.text('#honor'),"It's been my honor")
+  assert.ok(await s.action('choose').isDisabled())
+  assert.ok(await s.action('model').isHidden())
+  assert.ok(!await s.page.locator('#roster').evaluate(el=>el.classList.contains('model')))
+  if(dev.type==='pad')await dev.press(0)
+  if(dev.type==='keys')await s.keys('KeyV')
+  await s.screen('riders')
   await dev.back()
   await s.screen('home')
   assert.equal(await s.text('.cadet b'),old)
   await dev.pick('riders')
   await s.screen('riders')
   assert.equal(await s.text('#rider-name'),old)
-  for(const name of names.slice(1)) {
+  for(const name of names.slice(1,-1)) {
     await cycle('next')
     assert.equal(await s.text('#rider-name'),name)
     await s.frames(3)
@@ -34,8 +77,9 @@ async function selectRider(s,dev) {
   await s.photo('rider')
   await dev.pick('choose')
   await s.screen('home')
-  assert.equal(await s.text('.cadet b'),last)
-  return {selected:last,count:names.length}
+  const selected=names.at(-2)
+  assert.equal(await s.text('.cadet b'),selected)
+  return {selected,count:names.length}
 }
 
 async function quality(s,dev) {
