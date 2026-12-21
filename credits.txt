@@ -36,7 +36,7 @@ https://polyhaven.com/license
 
 Riders
 
-The eleven rider portraits were supplied for this project. The menu displays web-optimized versions of that artwork. The 3D riders interpret the supplied designs in the style of the game. Character names and the line on Liam's locked portrait come from Rebecca Yarros's Fourth Wing. The portraits and characters are separate from the open-licensed base assets below.
+The eleven rider portraits were supplied for this project. The menu displays web-optimized versions of that artwork. The 3D riders adapt the portraits' features, hair, clothing and visible skin detail. Google MediaPipe Face Landmarker was used locally to measure facial landmarks during development. Neither its model nor the detector ships in the game. Character names and the line on Liam's locked portrait come from Rebecca Yarros's Fourth Wing. The portraits and characters are separate from the open-licensed base assets below.
 
 MakeHuman Community CC0 assets and morph targets supplied base facial and hand topology, rig references, eyes and skin detail. Facial motion targets by Mika Suominen. Custom outfits, hair, accessories, proportions, animation and materials.
 
