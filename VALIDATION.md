@@ -1,4 +1,49 @@
-# The Gauntlet | The twelve dragons
+# The Gauntlet | Rider models and selection
+
+21 December 2026 · [Play the game](https://krishvmehta.com/fourth-wing) · [Website 644cc35](https://github.com/KrishMehta/krishvmehta.com/commit/644cc351a091c1749540f3d8d57fc1884964e089) · [Rider models and controls](RIDER.md)
+
+In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view includes his hair, open collar, left forearm and crossed arms. Click, tap or press **Z** to cycle through face, full figure and upper body. Drag to turn. The eleven appearances use the same movement rules.
+
+## Visual review
+
+- Compared the new meshes at front, side and back angles, including a 1493 × 839 desktop at device pixel ratio 2. The upper-body view is intentionally closer than the previous starting position. It stays inside the 3D renderer with the same skeletal animation and materials as the course.
+- Checked the scar across Xaden’s left brow, eye direction, stubble, curl silhouette, neck markings and contact of the hands and sleeves. Recalibrated the warm brown skin materials across his face, neck, chest, forearms and hands. The lighting of the selection scene is fitted to each portrait. Course lighting varies with the view.
+- Each rider has a single supplied view. The side and back of the head, hidden uniform surfaces and lower body are modeled interpretations. The static portraits are available separately in the picker.
+- The [rig tests](tools/rider) exercised the eleven playable and eleven reduced meshes on both skeletons. They cover expressions, movement, hand and foot placement, changing the level of detail, replay ghosts, rotating and pinching the model, gesture cancellation and the locked view. A second asset build reproduced all 74 binary assets.
+
+## Production and regression checks
+
+- Vercel served deployment `dpl_E6z1yPY6YYBx6qZJ3i1vrTWzJnoE` through the existing Git integration. The only website changes were two references in `fourth-wing.html` and 26 additional files under `assets/fourth-wing`. The game page and all 142 isolated assets matched the clean release by SHA-256. Earlier versioned files remain available to open tabs.
+- [Direct visits and refresh](tests/playability/revisit.mjs) succeeded at the requested URL. The HTML and HTTP response both specify `noindex, nofollow, noarchive`. Among [45 public paths](tools/site-check.mjs), only the game changed. All 39 unrelated static files were identical. Desktop and phone [homepage comparisons](tools/check-appearance.mjs) matched pixel for pixel with the same site clock and decoder. Both sets of 38 links were unchanged. The game is absent from the sitemap and the portfolio.
+- Tested selection, cancellation and wraparound in Chrome, Microsoft Edge, Firefox and WebKit at nine viewport sizes. Verified that a tab open at the prior release could fetch a previously unseen rider and retained scores and an earned Liam unlock on reload.
+- Ran all three modes in the browser. Simulated controller and touch input completed the normal route and an alternate route with a rope recovery and the dagger. Tested all nine practice starts, falling, restarting, ledge catches, the 30-second recovery penalty, Time Trial penalties, settings and four audio controls. Also tested absent WebGL, unavailable local storage or audio, GL context loss and interrupted asset transfers. The smaller portrait remained selectable when a full-size image failed.
+- One automated touch tap timed out during the return to the title. A clean rerun of that entire profile passed. Seven direct taps at the Settings button centre between 50 and 1100 ms after choosing Xaden or Garrick all succeeded, including during the entrance animation.
+- On the live site, a [recorded Presentation Day run](tests/playability/realtime.mjs) with Xaden finished in 53.01 seconds with zero falls, rope catches or penalties. Playwright sent keyboard and mouse input in Chrome 159 using the normal browser clock. The 1920 × 1080 Ultra capture on the Apple M5 Pro measured 60.00 frames per second over 3,180 frames, with a 95th percentile frame interval of 16.8 ms. Sgaeyl arrived, Liam unlocked and a reload retained progress.
+- Separate [live runs for every rider](tests/playability/dragons.mjs) used a controlled frame clock and the same player controls. Verified each arrival and replay against the dragon meshes drawn by WebGL, including Tairn and Andarna for Violet. The twelve designs also appeared in the sky. The previous summit and flight models were unchanged.
+- The [iPhone 17 Pro simulator](tests/playability/ios) running Safari 26.5 passed public-site selection, zoom, rotation and gameplay tap checks, including a fresh start with no prior website data. The separate local simulator benchmark at 874 × 338 measured 59.82 frames per second over the course and 60.01 during the arrival. No physical device or controller measurements were taken. Desktop Safari automation was unavailable. Its settings were left intact.
+
+## Rendering and loading
+
+The [GPU measurements](tests/playability/frame-cost.mjs) below sampled rendering work across the course on an Apple M5 Pro. The timer measures GPU work, which is only one part of frame delivery.
+
+| Setting | Viewport | Median GPU time | 95th percentile |
+| --- | --- | ---: | ---: |
+| Low | 844 × 390 | 2.03 ms | 3.41 ms |
+| Medium | 1280 × 720 | 3.11 ms | 12.92 ms |
+| High | 1600 × 900 | 7.45 ms | 15.01 ms |
+| Ultra | 1920 × 1080 | 14.41 ms | 24.26 ms |
+
+The [cold-load comparison](tests/playability/delivery.mjs) used a local server at 20 Mbps and 120 ms of simulated latency. The updated title appeared in 10.78 seconds on the desktop profile and 7.45 seconds on the mobile profile. The earlier build measured 10.75 and 7.29 seconds in the same test. A return visit to production transferred zero bytes of versioned game assets from the server.
+
+## Repeating the checks
+
+- Use the [game build instructions](README.md) and the [model checks](RIDER.md#verification). The game is playable from the prepared assets. The source photographs and external modeling inputs for rebuilding assets are described in [RIDER.md](RIDER.md#rebuilding-the-assets).
+- `node --import tsx tests/playability/roster.mjs` tests portraits, gestures, prior saves and the locked and earned states. `node --import tsx tests/playability/dragons.mjs` exercises every pairing.
+- Set `FILM_RIDERS=1 FILM_XADEN=1 WIDTH=1920 HEIGHT=1080 QUALITY=3 VIDEO=1 AUDIO=1 NAME=flight` for `node --import tsx tests/playability/realtime.mjs` to repeat a recorded Xaden run. With FFmpeg available, `node tools/film.mjs flight focus showcase` produces the short edit. See [mobile checks](tests/playability/ios/README.md) for the separate simulator tests.
+
+---
+
+## Previous release | The twelve dragons
 
 21 December 2026 · [Play the release](https://krishvmehta.com/fourth-wing) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
 
