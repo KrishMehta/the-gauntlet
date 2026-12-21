@@ -83,6 +83,8 @@ export class Game{
  quality=2;auto=detectQuality()
  clock=0;cinema=0;dead=0
  private ropeCue=false
+ private inspecting=false
+ private inspectionScale=1
  acc=0;last=0;frames=0;span=0;pixelScale=1
  prevReal=0
  started=false
@@ -183,9 +185,13 @@ export class Game{
    void this.rider?.setLowCostume(!this.menu&&this.quality===0).catch(()=>{/* Full costume remains available if the lighter one cannot load. */})
  }
  resize(){
-   const maxPixels=[820000,1480000,2780000,4980000][this.quality]
-   const dpr=Math.min(devicePixelRatio,[1,1.25,1.6,2][this.quality],Math.sqrt(maxPixels/(innerWidth*innerHeight)))
-   this.renderer.setPixelRatio(Math.max(.48,dpr*this.pixelScale))
+   // Keep small facial details at the screen's native sampling rate
+   // where possible. A slow inspection must never reduce the resolution
+   // of the subsequent timed run, or inherit a reduced gameplay scale.
+   const maxPixels=(this.inspecting?[930000,1800000,4300000,5300000]:[820000,1480000,2780000,4980000])[this.quality]
+   const limit=(this.inspecting?[1.38,1.6,2,2]:[1,1.25,1.6,2])[this.quality]
+   const dpr=Math.min(devicePixelRatio,limit,Math.sqrt(maxPixels/(innerWidth*innerHeight)))
+   this.renderer.setPixelRatio(Math.max(.48,dpr*(this.inspecting?this.inspectionScale:this.pixelScale)))
    this.renderer.setSize(innerWidth,innerHeight,false)
    this.lens.resize()
  }
@@ -196,7 +202,7 @@ export class Game{
      setRiderTextureQuality(this.quality)
      this.stage?.setQuality(this.quality)
      this.costume()
-     this.pixelScale=1;this.frames=this.span=0;this.resize()
+     this.inspectionScale=this.pixelScale=1;this.frames=this.span=0;this.resize()
    }
    if(name==='ghost'&&this.run.mode==='trial')this.fetchGhost()
    this.sound.setVolumes({master:s.master,music:s.music,effects:s.effects,ambience:s.ambience,muted:s.muted})
@@ -420,9 +426,14 @@ export class Game{
    if(this.span<3)return
    const fps=this.frames/this.span
    this.span=this.frames=0
-   const target=this.input.device==='touch'?30:60
-   const scale=clamp(this.pixelScale+(fps<target*.85?-.1:fps>=target*.967?.045:0),.65,1)
-   if(scale!==this.pixelScale){this.pixelScale=scale;this.resize()}
+   const target=this.input.device==='touch'?30:this.inspecting?48:60
+   const current=this.inspecting?this.inspectionScale:this.pixelScale
+   const scale=clamp(current+(fps<target*.85?-.1:fps>=target*.967?.045:0),.65,1)
+   if(scale!==current){
+     if(this.inspecting)this.inspectionScale=scale
+     else this.pixelScale=scale
+     this.resize()
+   }
  }
  loop=(timestamp:number)=>{
    const diff=this.last?(timestamp-this.last)*.001:1/60
@@ -430,6 +441,12 @@ export class Game{
    this.last=timestamp
    if(document.hidden){requestAnimationFrame(this.loop);return}
    this.input.poll(dt)
+   const inspecting=this.ui.screen==='riders'&&this.ui.roster.model
+   if(inspecting!==this.inspecting){
+     this.inspecting=inspecting
+     this.span=this.frames=0
+     this.resize()
+   }
    if(this.ui.screen==='play')this.advance(dt)
    const live=this.menu||['play','cinema','results','bond'].includes(this.ui.screen)
    if(live){

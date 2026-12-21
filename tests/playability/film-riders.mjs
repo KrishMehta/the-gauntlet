@@ -15,18 +15,19 @@ export function showcase(page){
       return image?.naturalWidth===1122 && image.src.includes('/'+id+'-')
     },id,{timeout:20000})
   }
-  const model=async (close=false,rotate=false)=>{
+  const model=async (close=false,rotate=false,linger=630)=>{
     await act('model')
     await page.locator('#roster.model.ready').waitFor()
     const b=await page.locator('#rider-view').boundingBox()
     const x=b.x+.59*b.width,y=b.y+.39*b.height
     await page.mouse.move(x,y)
     if(close){
-      await wait(125)
+      await wait(linger)
       await page.mouse.click(x,y)
     }
     if(rotate){
-      await wait(560)
+      await page.mouse.click(x,y)
+      await wait(904)
       await page.mouse.down()
       for(let j=1;j<=54;j++){
         await page.mouse.move(x-b.width*.232*(1-Math.cos(Math.PI*j/54)),y)
@@ -55,7 +56,7 @@ export function showcase(page){
         await photo(i)
         await ready()
         await wait(i===0?1530:1000)
-        // Linger on each face. Turn the last rider to show the twin scabbards
+        // Show the three-quarter view first. Turn Garrick to show the twin scabbards
         // and the fitted jacket at full length before the reward sequence.
         await model(true)
         await wait(i===0?1950:1520)
@@ -72,7 +73,31 @@ export function showcase(page){
       assert.equal(await page.locator('#honor').textContent(),"It's been my honor")
       await wait(2550)
       marks.lockEnd=await tick()
-      await act('back')
+      if(process.env.FILM_XADEN){
+        marks.focus=await tick()
+        marks.rider=presets[8].name
+        await act('rider-8')
+        await photo(8)
+        await ready()
+        await wait(1660)
+        await model(true,false,2030)
+        await wait(2020)
+        const box=await page.locator('#rider-view').boundingBox()
+        const x=box.x+.51*box.width,y=box.y+.38*box.height
+        await page.mouse.move(x,y)
+        await page.mouse.down()
+        for(let j=0;j<=131;j++){
+          const offset=0.092*Math.sin(j*Math.PI/65.5)
+          await page.mouse.move(x+box.width*offset,y)
+          await wait(12)
+        }
+        await page.mouse.up()
+        await wait(380)
+        await page.mouse.click(x,y)
+        await wait(1570)
+        await act('choose')
+        assert.equal(await page.locator('.cadet b').textContent(),marks.rider)
+      }else await act('back')
       await wait(985)
       marks.title=await tick()
     },

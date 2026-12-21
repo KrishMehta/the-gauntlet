@@ -6,6 +6,7 @@ from rig import HEAD,rig
 from features import Portrait, RIM, LINING, RECESS
 from vellus import groom_face, lash_tint
 from tessellate import refine
+import throat
 import sys
 
 # Adult craniofacial presets. Each design combines independent CC0 morphs
@@ -123,14 +124,14 @@ TINT=[
 SIZE=(768,1856)
 FACE_RECT=(1280,352,2048,1768)
 NECK_RECT=(400,0,1168,440)
-BROW_COLOR=['4c3529','271817','211716','38251c','927869','382419',
-            '2d201e','211819','161417','342420','51362a']
-EYE_WHITE=['b1abad','958883','a49a91','b0a7a2','ada6a4','aaa198',
-           'b0a7a6','a79a92','a19489','aea7a4','b2aea9']
+BROW_COLOR=['5c4739','2c1d1b','281f1c','433224','a48e7a','4b3628',
+            '2d201e','211819','211c1d','342420','51362a']
+EYE_WHITE=['b8b4b4','a79b95','afa6a1','b7b1ab','b7b1ae','b7ada7',
+           'bdb4b4','b3a79f','afa29a','bab3ae','b9b6b1']
 
 def wound(x,y):
     """Signed distance in millimetres to the scar crossing the left brow."""
-    return -x-48.2+.476*y+.4*np.sin(y*.31)+.22*np.sin(y*.73)
+    return -x-53.1+.224*y+.25*np.sin(y*.31)+.16*np.sin(y*.73)
 
 class Face:
     def __init__(self,index):
@@ -261,6 +262,8 @@ class Face:
         free=np.maximum(ease(1.504,1.553,y),chin)
         head=free*ease(1.47,1.56,y)
         chest=.72*(1.-free)
+        if self.index==8:
+            chest+=.28*(1.-ease(1.381,1.445,y))
         return {'Head':head,'Neck':1-head-chest,'Chest':chest}
 
     def chart(self):
@@ -268,6 +271,8 @@ class Face:
         raw=obj()
         refs=raw.faces[:,:,0]
         keep=(self.points[refs,1].min(1)>1.41)&(abs(self.points[refs,0]).max(1)<.108)
+        if self.index==8:
+            keep |= throat.neckline(self.points,refs)
         kept=raw.faces[keep]
         unique,tri=np.unique(kept.reshape(-1,2),axis=0,return_inverse=True)
         tri=tri.reshape(-1,3)
@@ -299,6 +304,8 @@ class Face:
         pixels=uv*[2048,-2048]+[0,2048]
         pixels[skin]-=FACE_RECT[:2]
         pixels[neck]+=[-NECK_RECT[0],FACE_RECT[3]-FACE_RECT[1]]
+        if self.index==8:
+            throat.shape(p,self.points[vi],pixels,neck)
         pixels[deep]=[42.,1452.]
         return vi,tri,p,pixels,deep
 
@@ -318,8 +325,8 @@ class Face:
         exposed=np.maximum(ear,np.maximum(cheek,nose)*ease(-.067,-.115,p[:,2]))
         vertex*=1.-exposed[:,None]*np.array([.0,.135,.119])
         lash_tint(self,vi,vertex)
-        vertex[np.isin(vi,RIM)]*=[.87,.83,.78]
-        vertex[np.isin(vi,LINING)]*=[.38,.26,.23]
+        vertex[np.isin(vi,RIM)]*=[.93,.89,.85]
+        vertex[np.isin(vi,LINING)]*=[.44,.34,.30]
         vertex[np.isin(vi,RECESS)]*=[.13,.061,.049]
         # The same normal on shared vertices prevents hard lines between
         # different UV islands under the jaw, ears and eyelids.
@@ -328,7 +335,7 @@ class Face:
         normals=norms(fitted,vi[tri])[vi]
         morphs={name:t[vi]*self.scale for name,t in self.morphs.items()}
         p,tri,atlas,normals,vertex,morphs=refine(
-            self.figure.origin,p,tri,atlas,normals,vertex,morphs,deep,vi)
+            self.figure.origin,p,tri,atlas,normals,vertex,morphs,deep,vi,self.index)
         if self.opening:
             # Bake the portrait shape into the existing Smile channel. The
             # artist-fitted UVs and normals stay aligned with its landmarks.
@@ -353,7 +360,7 @@ class Face:
         i=self.index
         mouth=self.points[474,1]
         bridge=self.points[537,2]-.00015
-        drop={1:10.15,2:5.33,10:6.61}[i]
+        drop={1:9.69,2:5.21,10:6.61}[i]
         offset={1:-.62,2:-.93,10:-.42}[i]
         curve={1:.35,2:-.19,10:.0}[i]
         rows=np.array([0.,.30,.55,.77,.895,.96,.99,1.])[:,None]
@@ -366,21 +373,23 @@ class Face:
                 # Slight individual rotations, curved enamel and a softer
                 # incisal margin than the more upright sides of each tooth.
                 tilt=.14*np.sin(i+side*3.7+j*2.3)
-                incisor=.19*rows**12+.26*(1.-rows)**5
-                xx=centre+columns*(width*.5+.017-incisor)
+                incisor=.32*rows**12+.27*(1.-rows)**5
+                xx=centre+columns*(width*.5+.091-incisor)
                 x=xx+offset
                 crown=radius*columns**6*rows**6
                 y=(1.-rows)*4.-rows*(drop-reduction)
                 y=y+crown+.003*xx**2+tilt*columns+curve*xx*.05
+                y+=.12*np.sin(1.42*j+.92*side)*rows
                 z=.0218*xx**2+.0000078*xx**4
-                z+=.57*columns**4+.76*(rows-.62)**2+.24*rows**14+tilt*columns
+                z+=.39*columns**4+.76*(rows-.62)**2+.24*rows**14+tilt*columns
                 xyz=np.stack([x,y,z],axis=2)*.001+[0.,mouth,bridge]
                 # The lip shades the roots and the cheeks shade the back
                 # teeth. Light passes more easily through the thin edge.
-                shade=.91-.32*columns**6-.17*rows**13-.21*columns**2
-                shade*=.22+.78*ease(.33,.76,rows)
-                shade*=1.-.84*ease(7.1,24.5,abs(xx))
-                hue=np.array([.97,.793,.625])*(1.+(.036 if side==1 else -.025)*tilt)
+                shade=.98-.24*columns**6-.11*rows**13-.14*columns**2
+                shade*=.27+.73*ease(.33,.76,rows)
+                shade*=1.-.82*ease(6.9,24.1,abs(xx))
+                shade*=[.87,.84,.73,.68][j]
+                hue=np.array([1.,.79,.579])*(1.+(.036 if side==1 else -.025)*tilt)
                 c=np.clip(shade[:,:,None]*hue,.018,1.)
                 uv=np.broadcast_to(np.array([726,1452])/SIZE,(*x.shape,2))
                 m.grid(xyz,'Head',c,uv=uv,layer='Face')

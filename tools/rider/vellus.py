@@ -25,6 +25,8 @@ class Forehead:
         values=np.column_stack((pts[:,2],n[good]))
         self.lookup=LinearNDInterpolator(pts[:,:2],values)
         self.nearest=NearestNDInterpolator(pts[:,:2],values)
+        self.skin=record['COLOR_0']
+        self.points=p
 
     def sample(self,xy):
         depth=self.lookup(xy)
@@ -57,7 +59,10 @@ class Forehead:
             bias=(prior-roots)@spring
             d=np.linalg.solve(jt@J+spring,jt@(target-uv)[:,:,None]+bias[:,:,None])
             roots+=np.clip(d[:,:,0],-2.5,2.5)
-        if self.index in (8,10):
+        if self.index==8:
+            roots[:,0]+=sign*np.array([-1.67,-.74,0.,1.5,3.7])
+            roots[:,1]+=np.array([-.26,-.99,-.44,.27,.04])
+        if self.index==10:
             roots[:,1]+=np.array([1.12,.19,-.2,.0,.0])
         return roots
 
@@ -89,7 +94,7 @@ def path(points):
 
 def brow(m,field,side,rng,name,tone,scar):
     i=field.index
-    gain=[.82,1.08,1.31,1.07,1.05,1.04,.96,1.29,1.24,1.19,1.08][i]
+    gain=[.88,1.03,1.30,1.07,1.05,1.04,.97,1.29,1.40,1.19,1.08][i]
     center,length=path(field.arch(side))
     def radius(u):
         return gain*np.interp(u,[0.,.05,.16,.44,.66,.83,1.],
@@ -98,6 +103,20 @@ def brow(m,field,side,rng,name,tone,scar):
         xy=center(u)
         xy[...,1]+=elevation
         return field.sample(xy)
+
+    # Occlusion beneath the roots follows the actual surface distance.
+    # It also gives the arch a continuous falloff when individual hairs
+    # approach a fraction of a pixel or are removed at the lower LOD.
+    t=np.linspace(0.,1.,71)
+    p,_=surface(t,0.)
+    dist,k=cKDTree(p).query(field.points)
+    shadow=np.exp(-(dist/(1.04*radius(t[k])))**2)
+    strength=[.25,.35,.37,.29,.14,.32,.31,.37,.52,.38,.31][i]
+    shadow*=.9+.1*ease(.0,.21,t[k])
+    shadow*=1.-.55*ease(.76,1.,t[k])
+    if i==8 and side:
+        shadow*=ease(.39,1.84,abs(scar(*field.points[:,:2].T)))
+    field.skin*=1.-strength*shadow[:,None]
 
     # Soft, fine undercoat using the alpha pattern from the grooming atlas.
     samples=[11,21,31,51,71,96,121,146,171,196,221,241]
@@ -109,14 +128,17 @@ def brow(m,field,side,rng,name,tone,scar):
         mid=[107,103,100,95,92,90,89,90,95,102,113,124]
         opacity=[21,28,24,21,17,16,15,11,11,9,6,3]
         swatch=[71.5,92.5]
-    u,v=np.meshgrid(np.linspace(.0,1.,29),np.linspace(-1.,1.,5))
-    q,n=surface(u,-v*radius(u)*1.25)
-    q+=n*.32
-    j=np.arange(28)[None,:]+29*np.arange(4)[:,None]
-    faces=np.array([[j,j+1,j+29],[j+1,j+30,j+29]]).transpose(0,2,3,1).reshape(-1,3)
+    # A denser grid keeps the coat above the arc of the orbital rim
+    # and makes the channel through the left brow just scar-width.
+    cols=45 if i==8 and side else 30
+    u,v=np.meshgrid(np.linspace(.0,1.,cols),np.linspace(-1.,1.,6))
+    q,n=surface(u,-v*radius(u)*1.31)
+    q+=n*.41
+    j=np.arange(cols-1)[None,:]+cols*np.arange(5)[:,None]
+    faces=np.array([[j,j+1,j+cols],[j+1,j+cols+1,j+cols]]).transpose(0,2,3,1).reshape(-1,3)
     if i==8 and side:
         d=scar(*q.reshape(-1,3)[:,:2].T)[faces]
-        faces=faces[((d>1.).all(1)|(d<-1.).all(1))]
+        faces=faces[np.abs(d.mean(1))>.72]
     tex=9.+u*231.
     vtex=np.interp(tex,samples,mid)+v*np.interp(tex,samples,opacity)*.70
     uv=np.stack([tex,vtex],axis=2)/256.
@@ -124,11 +146,12 @@ def brow(m,field,side,rng,name,tone,scar):
              'Head',tone,n,layer='Brow')
 
     # Arch hairs start upright near the glabella and flatten toward the tail.
-    count=int(201*gain)
+    count=int((224 if i==8 else 202)*gain)
     u=rng.uniform(-.017,.912,size=(count,1))
     u+=.026*rng.normal(size=u.shape)*ease(.29,.0,u)
     rise=1.-ease(.04,.38,u)
-    if i in (8,10):rise*=.82
+    if i==8:rise*=1.12
+    if i==10:rise*=.82
     l=rng.uniform(3.65,7.6,size=u.shape)*(1.-.47*rise)
     t=np.array([0.,.38,.7,1.])
     s=u+l*t/length
@@ -136,6 +159,10 @@ def brow(m,field,side,rng,name,tone,scar):
     start=r*(1.-.42*rise)-.34*rise
     bend=rng.normal(.54,.26,size=u.shape)
     stop=.41*start+.75*rise+rng.normal(.08,.38,size=u.shape)
+    if i==8:
+        s-=rise*(.046*t-.024*t*t)
+        start-=.08
+        stop+=.23*rise
     height=start*(1.-t)+stop*t+bend*t*(1.-t)+rng.normal(.0,.13,size=u.shape)
     hair,normal=surface(s,radius(s)*height)
     depth=.22+.56*np.sin(t*2.4)+rng.uniform(-.17,.36,size=u.shape)
@@ -143,9 +170,11 @@ def brow(m,field,side,rng,name,tone,scar):
     mask=np.ones(count,dtype=bool)
     if i==8 and side:
         d=scar(hair[...,0],hair[...,1])
-        mask=(d>.56).all(1)|(d<-.56).all(1)
+        mask=(d>.42).all(1)|(d<-.42).all(1)
+    if i==8:
+        mask&=rng.uniform(.0,1.,count)>(.21*rise[:,0]+.18*ease(.78,1.,u[:,0]))
     strand=rng.uniform(.192,.39,size=u.shape)*np.array([.62,1.,.58,.0])
-    strand*=.66+.34*ease(-.018,.13,u)
+    strand*=.58+.42*ease(-.018,.13,u)
     color=tint(tone)*rng.uniform(.68,1.62,size=u.shape)
     if i==4:
         color*=rng.uniform(1.03,1.58,size=u.shape)
@@ -196,7 +225,7 @@ def groom_face(m,f,atlas,tone,scar):
         for upper in [True,False]:
             lashes(m,f,side,rng,upper)
     if f.index in (5,8):
-        swatch=[24.5,99.5] if f.index==8 else [71.5,89.5]
+        swatch=[24.5,100.5] if f.index==8 else [71.5,89.5]
         stubble(m,f,rng,swatch,tone)
 
 def lash_tint(f,vi,color):
@@ -210,10 +239,10 @@ def lash_tint(f,vi,color):
             return distance
         top=bed(UPPER)[:,None]
         lower=bed(LOWER)[:,None]
-        color*=1.-np.exp(-(top/.94)**2)*[.73,.76,.74]
-        color*=1.-np.exp(-(top/2.57)**2)*[.20,.21,.18]
-        color*=1.-np.exp(-(lower/.92)**2)*[.34,.45,.38]
-        color*=1.-np.exp(-(lower/2.4)**2)*[.13,.14,.11]
+        color*=1.-np.exp(-(top/.94)**2)*[.68,.71,.69]
+        color*=1.-np.exp(-(top/2.57)**2)*[.15,.16,.14]
+        color*=1.-np.exp(-(lower/.92)**2)*[.21,.32,.24]
+        color*=1.-np.exp(-(lower/2.4)**2)*[.07,.09,.06]
 
 def stubble(m,f,rng,swatch,tone):
     """Scatter tapered bristles weighted by the beard coverage on the skin."""
@@ -231,7 +260,7 @@ def stubble(m,f,rng,swatch,tone):
     density*=ease(-.18,.22,np.maximum(.0,-record['NORMAL'][:,2]))
     mass=mag(np.cross(b-a,c-a))*density[faces].mean(1)*exterior[faces].all(1)
     heavy=f.index==5
-    count=1970 if heavy else 822
+    count=1970 if heavy else 1180
     select=rng.choice(len(faces),count,replace=True,p=mass/mass.sum())
     base=faces[select]
     weights=rng.dirichlet(np.ones(3),size=count)
@@ -248,10 +277,10 @@ def stubble(m,f,rng,swatch,tone):
     sweep=rng.uniform(.21,.57,count) if heavy else rng.uniform(.36,.92,count)
     axis=unit(direction+n*sweep[:,None])
     across=unit(np.cross(direction,n))
-    length=rng.uniform(2.5,5.2,count) if heavy else rng.uniform(1.15,2.1,count)
+    length=rng.uniform(2.5,5.2,count) if heavy else rng.uniform(.82,1.95,count)
     length*=1.-.42*arch
     size=(length*(.38+.62*fringe))[:,None]
-    width=rng.uniform(.22,.36,count) if heavy else rng.uniform(.16,.24,count)
+    width=rng.uniform(.22,.36,count) if heavy else rng.uniform(.13,.21,count)
     offset=across*width[:,None]*.5
     start=position+n*.085
     p=np.stack([start-offset,start+offset,start+axis*size],axis=1)

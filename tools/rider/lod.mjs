@@ -107,7 +107,12 @@ for (const name of names) {
   for(const mesh of doc.meshes){
     const prim=mesh.primitives[0]
     const ids=prim.attributes
-    const indices=Uint32Array.from(asType(Uint16Array,prim.indices))
+    // A close-up groom can cross the 16-bit limit even when the
+    // simplified mesh will fit. Match the exporter's source index width.
+    const index=doc.accessors[prim.indices]
+    const type=index.componentType===5125?Uint32Array:Uint16Array
+    const indices=Uint32Array.from(asType(type,prim.indices))
+    if(indices.length!==index.count)throw Error('Bad source indices for '+mesh.name)
     const positions=asType(Float32Array,ids.POSITION)
     const target=mesh.name.startsWith('Kit')?2200:targets[mesh.name]
     if(!target)throw Error('Missing detail budget for '+mesh.name)
@@ -137,9 +142,11 @@ for (const name of names) {
       MeshoptSimplifier.simplifyWithAttributes(indices,positions,3,attrs,5,weights,hairline,
         target*3,.047,flags)[0]
     const [remap,size]=MeshoptSimplifier.compactMesh(simple)
+    if(size>65535)throw Error('Too many vertices for a reduced '+mesh.name)
     const lowIndices=Uint16Array.from(simple)
     updates.set(prim.indices,Buffer.from(lowIndices.buffer))
-    doc.accessors[prim.indices].count=lowIndices.length
+    index.componentType=5123
+    index.count=lowIndices.length
     count+=lowIndices.length/3
     for(const attr of [...Object.values(ids), ...(prim.targets||[]).flatMap(t=>Object.values(t))]){
       const source=bytes(attr),stride=doc.bufferViews[attr].byteStride

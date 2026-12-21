@@ -1,3 +1,4 @@
+import dyes from './undertones.json'
 import { Color, Vector3, type BufferGeometry, type SkinnedMesh } from 'three'
 
 // Alter the patterns in bind space, before motion or inverse kinematics.
@@ -8,22 +9,24 @@ type Pattern = [
   upperArm: number, forearm: number, thigh: number, slope: number, waistRise: number,
 ]
 const patterns: Pattern[] = [
-  [-21, -10, -7,  -5, -8, -6, -4, -7, 16,  12], // Violet
-  [-10,   2,  2,   7,  3,  2,  0,  2, 12, -10], // Rhiannon
-  [-19,  -8, -6,  -9, -7, -5, -3, -6, 15,  -7], // Ridoc
-  [-16,  -4, -2,  -4, -5, -2, -2, -4, 13,  -4], // Sawyer
-  [ -2,  13, 11,  15,  5, 10,  6,  7,  7,   8], // Jack
-  [-13,   2,  3,   5,  1,  3,  1,  0, 16,   1], // Dain
-  [ -8,  -1, -2,   0, -5,  4,  3, -1,  7,   5], // Imogen
-  [-12,   0, -1,  -6, -6, -1, -1, -3, 11,   5], // Bodhi
-  [ -7,   9,  7,  -2, -3,  6,  4,  3, 17,  -9], // Xaden
-  [  1,  16, 10,  10,  4, 11,  7,  6, 12,  -6], // Garrick
-  [-10,   5,  4,   3,  1,  5,  3,  3, 14,  -3], // Liam
+  [-19, -10, -7,  -6, -9, -7, -5, -7, 15,  12], // Violet
+  [ -7,   4,  3,   5,  2,  1,  0,  0, 11,  -5], // Rhiannon
+  [-10,   2,  2,  -7, -7, -3, -2, -5, 16,  -7], // Ridoc
+  [ -6,   4,  3,  -5, -6, -1, -1, -4, 13,  -4], // Sawyer
+  [  8,  17, 14,  13,  4, 10,  6,  3,  9,   8], // Jack
+  [ -2,   6,  4,   2, -2,  2,  1, -2, 12,   1], // Dain
+  [ -6,   1, -1,  -2, -5,  2,  2, -2,  9,   5], // Imogen
+  [ -4,   6,  3,  -5, -5,  1,  1, -4, 11,   5], // Bodhi
+  [ 12,  21, 13,   0, -5,  7,  4, -4, 12,   0], // Xaden
+  [ 15,  24, 14,   8,  1, 12,  8,  2, 11,  -6], // Garrick
+  [  4,  10,  7,   1, -3,  5,  3, -2, 14,  -3], // Liam
 ]
 
-// The five riders wearing turned-up sleeves use half gloves. Reuse the
-// exposed forearm dye and preserve baked occlusion, especially in the folds.
-const forearmTones = [0,0,0,0,0,0,0xbd876f,0xa67058,0xa16c56,0xad7761,0xc99278]
+// With the sleeves rolled up the wrists and hands are bare. Match the
+// exposed forearm tone and preserve baked occlusion between the fingers.
+const forearmTones: Record<number, number> = Object.fromEntries(
+  Object.entries(dyes).map(([i, tone]) => [i, parseInt(tone, 16)]),
+)
 const sleeveSin = Math.sin(.424), sleeveCos = Math.cos(.424)
 const sleeveY = 1424
 const glove = new Color(0x333137).multiplyScalar(.70)
@@ -36,11 +39,11 @@ function fade(a: number, b: number, value: number) {
 // A sparse set of control rings, shared by the cloth, seams and fasteners.
 // The arms have their own local frame. Changes go to zero before the wrist
 // and before the top of the boot, leaving all contact surfaces unchanged.
-function tailor(geometry: BufferGeometry, index: number, armBones: number[]) {
+function tailor(geometry: BufferGeometry, index: number, armBones: number[], common: boolean) {
   const [shoulder,chest,depth,waist,hip,biceps,forearm,thigh,slope,rise] = patterns[index]
   const shoulderX = [0,1,6].includes(index) ? 180 : 198
   const {position, normal, skinWeight, skinIndex, color, uv} = geometry.attributes
-  const flesh = new Color(forearmTones[index])
+  const flesh = new Color(forearmTones[index] ?? 0)
   const side = new Vector3(), vertical = new Vector3(), forward = new Vector3()
   const p = new Vector3(), n = new Vector3(), cross = new Vector3()
 
@@ -91,9 +94,8 @@ function tailor(geometry: BufferGeometry, index: number, armBones: number[]) {
       arm += w
       if (joint === 2 && w > 0) digit = true
     }
-    // The split fingertips use the matte half of the atlas. Their separate
-    // UV boundary preserves a crisp leather hem even at the reduced LOD.
-    if (forearmTones[index] && digit && uv.getX(i) > .5 && uv.getY(i) < .5) {
+    // The common hand mesh takes the forearm tone on the matte swatch.
+    if (common && forearmTones[index] && digit && uv.getX(i) > .5 && uv.getY(i) < .5) {
       // Normalized ushort colors must saturate instead of wrapping at bright nails.
       color.setXYZ(i,
         Math.min(1, color.getX(i)*flesh.r/glove.r),
@@ -131,10 +133,10 @@ export function createTailoring(index: number) {
       let garment = cuts.get(source)
       if (!garment) {
         arms ??= mesh.skeleton.bones.map(bone =>
-          /^(Fingers|Tips|Thumb)/.test(bone.name) ? 2 :
-          /^(Shoulder|Upper|Fore|Palm|Yoke|Scale|Elbow|Cuff)[LR]$/.test(bone.name) ? 1 : 0)
+          /^(Palm|Fingers|Tips|Thumb)/.test(bone.name) ? 2 :
+          /^(Shoulder|Upper|Fore|Yoke|Scale|Elbow|Cuff)[LR]$/.test(bone.name) ? 1 : 0)
         garment = source.clone()
-        tailor(garment,index,arms)
+        tailor(garment,index,arms,mesh.name==='Uniform')
         cuts.set(source,garment)
       }
       return garment

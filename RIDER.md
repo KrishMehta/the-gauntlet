@@ -12,7 +12,7 @@ The ten starting riders appear in the supplied order. Liam moves to the eleventh
 | 6 | Dain Aetos | Chestnut curls, a trimmed beard and sleeve insignia |
 | 7 | Imogen Cardulo | Rose undercut, ear rings and forearm markings |
 | 8 | Bodhi Durran | Dark curls, a shoulder strap and a winged patch |
-| 9 | Xaden Riorson | Brow scar, neck markings and folded arms |
+| 9 | Xaden Riorson | Loose black waves, a left brow scar, an open collar and markings on his neck and folded forearm |
 | 10 | Garrick Tavis | Twin swords, weapon badges and tattooed forearms |
 | 11 | Liam Mairi | Blond curls, blue eyes and a carved dragon in his hand or on his belt |
 
@@ -42,11 +42,13 @@ rider.update(dtInSeconds, pose)
 
 ## From one portrait to a moving rider
 
-The close-up matches the head turn, tilt, gaze and framing in each reference. Drag to inspect the sides and back. Those views, the legs and the back of each hairstyle had to be designed from the visible cues in one picture. The models have the same reach, stride and jump rules.
+The first 3D view shows the rider from the upper torso up. Click or tap to bring the face closer, then again to see the whole figure. Z follows the same sequence. Use a pinch, the wheel or the right stick for finer framing. Drag to inspect the sides and back. The close-up uses the perspective and head tilt measured in the supplied portrait. Those views, the legs and the back of each hairstyle had to be designed from the visible cues in one picture. The models have the same reach, stride and jump rules.
 
-- [Calibration](tools/rider/likeness.py) relates points in each reference to the mesh. [Features](tools/rider/features.py) shapes the nose, profile, eyelids and mouth. [Local subdivision](tools/rider/tessellate.py) rounds the contours and preserves seams and expression weights. The three open smiles have upper teeth and a neutral expression for play.
+- [Calibration](tools/rider/likeness.py) relates points in each reference to the mesh. [Features](tools/rider/features.py) shapes the nose, profile, eyelids and mouth. [Local subdivision](tools/rider/tessellate.py) rounds the contours and preserves seams and expression weights. The iris and the surrounding lid are fitted together. The cornea changes the shape of reflected light as the eye moves, and the upper lid casts a soft shadow. The three open smiles show individually shaped teeth. The expression relaxes on the course.
 - [Surface registration](tools/rider/chart.py) checks visibility in the original camera. The [material baker](tools/rider/dermis.mjs) retains local pigment detail, removes broad lighting gradients and excludes occluding hair, eyes, teeth and the background. It combines that information with the base skin on the ears, hidden cheek and neck. View-dependent light, reflections on the moving eyes, fine skin relief and lip highlights come from the [runtime materials](src/rider/surface.ts).
 - [Hair](tools/rider/hair.py) builds the plaits, curls, shaved sections, flyaways and broken edges around each skull. [Strand textures](tools/rider/fibres.py) share a [directional highlight and transmission shader](src/rider/hair.ts). The brows, lashes and facial hair have their own [groom](tools/rider/vellus.py).
+- The [forearm ink](tools/rider/marks.py) follows the surface from wrist to elbow. [Shared swatches](src/rider/undertones.json) keep each exposed hand in the same palette as its forearm. The [open collar](tools/rider/throat.py) uses the existing chest surface and its weighted connection to the moving neck. The standing collar, folds, shoulder plates and stitching follow their own [garment patterns](tools/rider/uniform.py).
+- In the [viewer](src/scene/camera.ts), the lens shifts sideways to center the rider in the available space. The [lighting](src/scene/stage.ts) matches the direction of daylight in each original portrait. The lights stay fixed during a turn. The viewer adjusts its resolution independently of gameplay and restores the gameplay scale on exit.
 - [Individual measurements](src/rider/proportions.ts) tailor shoulder width and slope, torso, waist, hips, arms and legs in the bind pose. Seams and hardware move with the garment. Changes fade before the soles and palms. The folded arms use hand and forearm targets. Liam's [keepsake](src/rider/keepsake.ts) rebinds to his hand in the viewer and returns to his belt on the course.
 
 ## Art and attribution
@@ -91,19 +93,19 @@ npm run test:roster
 OPTIONS=holds=1 W=720 H=900 node tools/rider/preview.mjs 0 162 92,4.5,1,.1,0,rope,1.4
 ```
 
-The asset check decodes the meshopt streams, checks the WebP references, shared bind poses, triangles, normals, joint bounds, morphs and normalized weights. The browser checks and preview use an installed Chrome via Playwright and loopback Vite servers. The preview accepts comma-separated yaw in degrees, camera distance, height, tilt offset, horizontal offset, state, phase, ghost flag and progress. Use `PRESETS=0,1,2,3,4,5,6,7,8,9,10` for all portraits. Preview PNGs and the measurement report `metrics.json` stay in the ignored workshop directory.
+The asset check decodes the meshopt streams, checks the index width and count for each mesh and verifies the WebP references, shared bind poses, triangles, normals, joint bounds, morphs and normalized weights. The browser checks and preview use an installed Chrome via Playwright and loopback Vite servers. The preview accepts comma-separated yaw in degrees, camera distance, height, tilt offset, horizontal offset, state, phase, ghost flag and progress. Use `PRESETS=0,1,2,3,4,5,6,7,8,9,10` for all portraits. Preview PNGs and the measurement report `metrics.json` stay in the ignored workshop directory.
 
-The browser suite renders every preset at both detail levels, toggles the hero costume and ghost, and checks idle clearance, pose continuity and changes in expression between the portrait, a sprint and the summit. The two full body rigs are exercised on ledge, bar, lifeline, chimney, dagger, curved ramp and moving-floor fixtures. A practice run supplies actual simulation positions and velocities for a forward sprint across the seven spinning posts. To test the first step onto the round timber, the suite repeats the sprint after 80 different run-ups on each body rig at both 30 and 60 frames per second.
+The browser suite renders every preset at both detail levels, toggles the hero costume and ghost, and checks idle clearance, pose continuity and changes in expression between the portrait, a sprint and the summit. The [pointer checks](tests/rider/inspection.mjs) cover the three framings, dragging a model, pinching during a drag, cancelling the gesture and trying to open a locked preview. Each of the eleven riders runs through ledge, bar, lifeline, chimney, dagger, curved ramp and moving-floor fixtures. A practice run supplies actual simulation positions and velocities for a forward sprint across the seven spinning posts. To test the first step onto the round timber, the suite repeats the sprint after 80 different run-ups for each rider at both 30 and 60 frames per second.
 
 | Isolated rider measurement | Result |
 | --- | --- |
-| Shipped model assets | 26 GLB and 48 WebP, 25,601,196 bytes |
-| Default rider including maps | 5,592,492 bytes before HTTP compression |
-| Full hero | 136,902 to 159,068 visible triangles |
-| Hero with reduced costume | 79,231 to 105,411 visible triangles |
-| Background cadet | 18,507 to 18,858 visible triangles |
+| Shipped model assets | 26 GLB and 48 WebP, 26,869,066 bytes |
+| Default rider including maps | 5,712,720 bytes before HTTP compression |
+| Full hero | 134,074 to 162,272 visible triangles |
+| Hero with reduced costume | 80,758 to 111,744 visible triangles |
+| Background cadet | 18,823 to 19,546 visible triangles |
 | Draws including shadows | 14 to 16 for a hero, 9 to 10 for a cadet |
 
-An independent rebuild using the 55 verified references and the eleven packaged portraits reproduced all 74 model assets byte for byte. The 22 separately packaged picker images total 2,343,400 bytes. The selector requests individual large images as needed. After a visit to every rider, the isolated renderer returned to its initial active set of 17 geometries and 26 textures.
+An independent rebuild using the 55 verified references and the eleven packaged portraits reproduced all 74 model assets byte for byte. The [simplifier](tools/rider/lod.mjs) reads either 16-bit or 32-bit source indices. It checks the number of remaining vertices before writing a 16-bit reduced model. The 22 separately packaged picker images total 2,343,400 bytes. The selector requests individual large images as needed. After a visit to every rider, the isolated renderer returned to its initial active set of 17 geometries and 26 textures.
 
 Distances in the tests use the deformed vertices against analytic course surfaces. Decorative fasteners, rope knots and plank seams can differ from those surfaces. Secondary motion uses controlled springs and joint rotations. It does not perform cloth or individual hair-strand collision. CPU measurements include matrix and skeleton updates and exclude rasterization. Device frame rates and whole-game completion require the game-level tests.

@@ -31,6 +31,7 @@ uniform sampler2D bloom;
 uniform vec2 lens;
 uniform vec2 pixel;
 uniform vec2 frustum;
+uniform vec2 offset;
 uniform vec3 sunScreen;
 uniform float aspect;
 uniform float strength;
@@ -39,13 +40,17 @@ float zAt(vec2 uv) {
   float d=texture2D(surface,uv).x;
   return lens.x*lens.y/(lens.y-d*(lens.y-lens.x));
 }
-vec3 at(vec2 uv,float z){return vec3((uv*2.-1.)*frustum,-1.)*z;}
+// Include lens shift in the reconstructed view position when the
+// camera frames the selected rider to one side of the pointer controls.
+vec3 at(vec2 uv,float z){return vec3((uv*2.-1.+offset)*frustum,-1.)*z;}
 float noise(vec2 uv){return fract(52.982*fract(dot(uv,vec2(.06711056,.00583715))));}
 float occlusion(float z, float randomness){
  vec3 p=at(vUv,z);
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
  if(z>51.||strength<.1)return 1.;
- vec2 radius=min(vec2(.14),vec2(.44)/(z*frustum));
+ float nearModel=step(.001,portrait)*(1.-smoothstep(4.5,5.8,z));
+ float reach=mix(.44,.062,nearModel);
+ vec2 radius=min(vec2(.14),vec2(reach)/(z*frustum));
  float n=randomness*6.283;
  vec2 dir=vec2(sin(n),cos(n));
  float ambient=0.;
@@ -55,7 +60,7 @@ float occlusion(float z, float randomness){
    vec3 off=at(uv,zAt(uv))-p;
    float dist=length(off);
    float lift=max(0.,dot(off,normal)/(dist+.001)-.11);
-   ambient+=lift*(1.-smoothstep(.018,.71,dist));
+   ambient+=lift*(1.-smoothstep(.018,.71-.571*nearModel,dist));
    dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
  }
  return clamp(1.-strength*ambient*.121,.52,1.);
@@ -101,7 +106,7 @@ void main(){
  vec3 value=rackFocus(texture2D(radiance,vUv).rgb,z,r);
  float contact=occlusion(z,r);
  float sitter=step(.001,portrait)*(1.-smoothstep(3.5,5.5,z));
- value*=mix(contact,.57+.43*contact,sitter);
+ value*=mix(contact,.27+.73*contact,sitter);
  value+=texture2D(bloom,vUv).rgb*.21;
  vec2 d=(vUv-sunScreen.xy)*vec2(aspect,1.);
  float radius=length(d);
@@ -134,7 +139,7 @@ export class Grade{
  private readonly y=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
  private readonly blur=pass(blur,{source:{value:this.hdr.texture},stepSize:{value:new T.Vector2()},cut:{value:1}})
  private readonly grade=pass(finish,{radiance:{value:this.hdr.texture},surface:{value:this.hdr.depthTexture},bloom:{value:this.y.texture},
-   lens:{value:new T.Vector2()},pixel:{value:new T.Vector2()},frustum:{value:new T.Vector2()},sunScreen:{value:V()},aspect:{value:1},strength:{value:1},portrait:{value:0}})
+   lens:{value:new T.Vector2()},pixel:{value:new T.Vector2()},frustum:{value:new T.Vector2()},offset:{value:new T.Vector2()},sunScreen:{value:V()},aspect:{value:1},strength:{value:1},portrait:{value:0}})
  private readonly enabled:boolean
  private allocated=false
  private size=new T.Vector2()
@@ -177,6 +182,7 @@ export class Grade{
    g.aspect.value=camera.aspect
    g.pixel.value.set(1/w,1/h)
    g.frustum.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5])
+   g.offset.value.set(camera.projectionMatrix.elements[8],camera.projectionMatrix.elements[9])
    g.lens.value.set(camera.near,camera.far)
    const intensity=T.MathUtils.smoothstep(camera.getWorldDirection(this.vec).dot(this.sun),.18,.84)
    this.vec.copy(camera.position).addScaledVector(this.sun,1000).project(camera)

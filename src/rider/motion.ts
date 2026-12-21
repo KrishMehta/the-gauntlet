@@ -454,6 +454,7 @@ export class Motion {
     b.Chest.local(-forward * .67 + breathe * 1.61 + quake, -yaw * 1.48 - twist + .010 * cos(t * 1.22),
       -.13 * lean + .027 * w.balance * sin(t * 3.4) + .10 * w.pull * press)
     const lookUp = (.038 + .026 * cos(.51 * t)) * w.idle + .213 * ascent + .134 * w.swing - .27 * w.fall + .12 * w.win - relief * .24
+    b.Neck.bone.position.y = b.Neck.bind.y - (c.portrait?.drawIn ?? 0)
     if (c.portrait) {
       const [heading, pitch, tilt] = portraitFrames[this.index]
       const orient = angles(pitch + .009 * sin(t * .85), heading - c.portrait.turn + .015 * sin(t * .74),
@@ -477,7 +478,7 @@ export class Motion {
       const point = vec(...arm.wrist)
       point.y += c.breathe * 1.2
       return {target:point,rotation:gripFrame(side,vec(...arm.fingers),vec(...arm.palm)),
-        amount:arm.curl,weight:1,span:0,inset:0}
+        amount:arm.curl,weight:1,span:0,inset:0,thumb:arm.thumb ? vec(...arm.thumb) : undefined}
     }
     if (!target && !heldPoses.has(state)) return
     let rotation: Quaternion
@@ -564,8 +565,9 @@ export class Motion {
     const forward = contact ? envelope(-.066, -.32, contact.target.z) * lock : 0
     clavicle.bone.position.copy(clavicle.bind)
     const breath = breathe * 5.4 + .012 * side * sin(.69 * t)
+    const shrug = c.portrait?.shoulders?.[index] ?? 0
     clavicle.local(0, side * (.049 + .094 * oscillation * walk + .206 * forward),
-      side * (-.045 + .134 * w.balance + .452 * high + .185 * w.fall + breath * w.idle))
+      side * (-.045 + shrug + .134 * w.balance + .452 * high + .185 * w.fall + breath * w.idle))
     const origin = arm.origin()
     // Keep the gauntlet off the sword belt. The broader cut has room for
     // the knuckles to relax closer to the thigh without catching a buckle.

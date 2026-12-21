@@ -5,16 +5,18 @@ the fitted glove and its finger articulations.
 import os
 import sys
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from scipy.interpolate import PchipInterpolator
 from mesh import (
     PI, TAU, V, X, Y, Z, Surface, axis_frame, bake_ao, curve, ease, pigment,
-    mag, mix, perp, tile, turn, unit,
+    mag, mix, norms, perp, tile, turn, unit,
 )
 from rig import (
     ANKLE_Y, HIP_Y, HUMERUS, KNEE_Y, arm_frame,
     leg_offset, rig, shoulder, trunk_weights,
 )
 from human import obj,morph,bones
+from marks import FOREARMS, surface
 
 NIGHT='1f1f24'
 BLACK='26262a'
@@ -54,7 +56,7 @@ def clasp(mesh,center,frame,width,height,weights,color=NICKEL,r=.0022):
     x,y=frame[:,0],frame[:,1]
     def square(v):return np.sign(v)*np.power(np.abs(v),.39)
     p=center+.5*(width*square(np.cos(t))[:,None]*x+height*square(np.sin(t))[:,None]*y)
-    mesh.tube(p,r,weights,color,n=6,closed=True,axis=frame[:,2])
+    mesh.tube(p,r,weights,color,n=5 if r<=.002 else 6,closed=True,axis=frame[:,2])
     mesh.tube([center-x*width*.55,center,center+x*width*.27],r*.78,weights,color,n=5)
 
 def buckle_at(mesh,center,outward,tangent,width,height,weights,color=NICKEL,r=.0024):
@@ -67,7 +69,7 @@ def plate(mesh,points,weights,color,mat,flip=False,edges=(),edge_color=ANTIQUE,t
     mesh.grid(points,weights,color,mat,flip=flip)
     for edge in edges:
         p=[points[:,0],points[:,-1],points[0],points[-1]][edge]
-        mesh.tube(p,thick,weights,edge_color,n=5)
+        mesh.tube(p,thick,weights,edge_color,n=4 if thick<=.00175 else 5)
     return points
 
 def stitching(m,path,n,weight,tone='816951',pitch=.0072):
@@ -140,6 +142,12 @@ class Jacket:
             t=(y-height-lean*s-bend*panel**2+.008*np.sin(a*3+height*52))/.013
             drape+=lift*(np.exp(-(t-.87)**2)-.8*np.exp(-(t+.34)**2))*(.46+.59*flank)
         drape+=.0036*np.sin(197*y+6*s+2.1*np.sin(3*a))*flank*ease(1.30,1.11,y)*ease(1.066,1.122,y)
+        # Fine diagonal tension from the armhole and button line, over
+        # the flatter pectoral planes. Every layer follows these wrinkles.
+        chest=ease(1.176,1.267,y)*ease(1.438,1.37,y)*ease(-.1,-.66,c)
+        pull=103*y+5*s+1.06*np.sin(a*9+y*43)
+        drape+=chest*(.0018*np.sin(pull+14*panel)+.0011*np.sin(2.4*pull-19*panel))
+        drape+=.0034*chest*np.exp(-((panel-.44+.65*(y-1.30))/.066)**2)
         x=(widths[...,0]+offset+drape)*s
         # The sternum lies behind the two front planes. Shoulder blades and
         # the shallow groove between them continue into the back yoke.
@@ -165,9 +173,12 @@ class Jacket:
         u,v=field(18,12)
         a=TAU*u
         y=.973+v*.504
-        self.m.grid(self.at(a,y,-.002),trunk_weights,FELT,'wool',closed=True)
+        lining=self.at(a,y,-.002)
+        lining[...,2]+=.082*ease(1.268,1.401,y)*ease(-.58,-.90,np.cos(a))
+        lining[...,1]-=.024*ease(1.426,1.475,y)+.054*ease(1.336,1.475,y)*ease(-.37,-.9,np.cos(a))
+        self.m.grid(lining,trunk_weights,FELT,'wool',closed=True)
         for side in [-1,1]:
-            u,v=field(9,25)
+            u,v=field(8,22)
             a=side*(.84+.11*np.sin(v*PI)+u*(1.32-.18*v))
             y=.970+v*.411
             p=self.at(a,y,.0035)
@@ -175,14 +186,22 @@ class Jacket:
 
             # Long back and breast panels sit in stitched seams. Leave a
             # channel at the spine for a narrow strip of flexible knit.
-            u,v=field(16,36)
+            u,v=field(14,32)
             y=.976+v*.453-.031*v*u**3
             arc=.021+u*(.87+.26*v**2)
             a=side*arc
             p=self.at(a,y,.005)
             plate(self.m,p,trunk_weights,HIDE,'hide',flip=side<0,edges=(0,1),edge_color=ASH,thick=.0013)
-            a=PI-side*arc
+            # Leave a real opening from the uppermost fastening to the
+            # throat. Each rider wears either a closed placket or lapels.
+            a=PI-side*(arc+.264*(1-u)*ease(1.274,1.425,y))
             p=self.at(a,y,.005)
+            # Turn each breast piece beneath the edge of the stand.
+            # Even in profile its two corners stay inside the facing.
+            inner=ease(1.379,1.423,y)*ease(.26,.02,u)
+            p[...,0]+=side*.016*inner
+            p[...,2]+=.006*inner
+            p[...,1]-=.008*inner
             plate(self.m,p,trunk_weights,HIDE,'hide',flip=side>0,edges=(0,1),edge_color=ASH,thick=.0013)
             # Curved inset seams follow the waist and continue into the yoke.
             t=np.linspace(0,1,29)
@@ -193,21 +212,28 @@ class Jacket:
 
             # A high, segmented yoke crosses the shoulders, leaving
             # clearance under the raised collar and articulated caps.
-            u,v=field(16,11)
+            u,v=field(14,9)
             a=side*(.014+u*1.557)
             lower=1.365+.023*np.sin(PI*u)+.016*u
             for back in (True,False):
-                angle=a if back else PI-a
+                angle=a if back else PI-side*(.327+u*1.244)
+                if not back:
+                    lower=1.380+.025*u**.74+.008*np.sin(PI*u)
                 ca=np.cos(angle)
                 to_throat=ease(-.3,-1.,ca)
                 bottom=self.at(angle,lower,.009)
                 x=np.sin(angle)*.084
+                if not back:x+=side*.038*(1-u)**2
                 y=1.468-.056*to_throat-.005*ca
-                z=ca*(.073+.026*to_throat)-.007
+                z=ca*(.080+.016*to_throat)-.007
                 inside=np.stack([x,y,z],axis=-1)
                 arc=unit(self.n(angle)+Y*.76)
                 p=mix(bottom,inside,v[...,None])
-                p+=arc*(np.sin(v*PI)*(.012-.009*to_throat))[...,None]
+                p+=arc*(np.sin(v*PI)*(.012-.010*to_throat))[...,None]
+                if not back:
+                    p+=arc*(.0016*np.sin(u*19+v*4.1+self.male)*np.sin(PI*v))[...,None]
+                    p[...,0]+=side*.006*ease(.39,.015,u)
+                    p[...,1]-=.012*ease(.52,.0,u)*v
                 plate(self.m,p,trunk_weights,'373638',EXPOSED,
                       flip=(side<0)==back,edges=(0,1,2) if back else (1,2),edge_color=BLACK,thick=.0019)
                 stitching(self.m,p[1],arc[1],trunk_weights)
@@ -220,25 +246,121 @@ class Jacket:
         self.m.grid(p,trunk_weights,'8d9395',uv=tile('sigil',u,1-v))
         for q in [p[:,0],p[:,-1],p[0],p[-1]]:
             self.m.tube(q,.0016,trunk_weights,BLACK,'hide',n=4)
-        y=np.linspace(1.04,1.414,31)
+        y=np.linspace(1.04,1.278,21)
         self.sew(np.full_like(y,PI),y,.008,BLACK,'welt',
                  offset=.010+.012*ease(1.36,1.416,y),thickness=.0021)
         # Knit facing underneath the leather follows a moving neck.
         w={'Chest':.78,'Neck':.22}
         u,v=field(33,5)
         a=TAU*u
-        x=np.sin(a)*(.122-.087*v)
-        y=1.410+.064*v-.035*v*ease(-.56,-1.,np.cos(a))
+        x=np.sin(a)*(.120-.087*v)
+        y=1.410+.053*v-.043*v*ease(-.18,-.72,np.cos(a))
         z=np.cos(a)*(.087-.050*v)-.006
+        z+=.045*ease(-.41,-1.,np.cos(a))
         self.m.grid(np.stack([x,y,z],axis=-1),w,NIGHT,'wool',closed=True)
 
+    def open_stand(self):
+        # Xaden leaves the top pair of straps undone. The opening continues
+        # down to a dark undershirt, with two rolled lapels over the yoke.
+        m=self.m
+        def neckline(p):
+            # Match the lower rows of the head chart where they disappear
+            # into the collar. The chest stays fixed below the opening.
+            turn=.28*ease(1.381,1.445,p[:,1])
+            return {'Chest':1-turn,'Neck':turn}
+
+        # Three relief lines in the facing are folded rather than flat
+        # strips, so the edge turns softly into shadow at grazing angles.
+        for side in (-1,1):
+            u,v=field(7,18)
+            y=1.264+.171*v
+            path=PchipInterpolator([1.264,1.293,1.352,1.38,1.403,1.435],
+                                   [[-.001,.135],[-.001,.147],[.003,.143],
+                                    [.018,.130],[.041,.117],[.079,.078]])(y)
+            margin,depth=path[...,0],path[...,1]
+            x=side*(margin*(1-u)+u*.098)
+            z=-depth+.023*u+.0013*np.sin(4*PI*u+v*4)+.0014*np.cos(43*v+6*u)
+            p=np.stack([x,y,z],axis=-1)
+            plate(m,p,neckline,NIGHT,'wool',flip=side>0)
+            m.tube(p[3:-1,0],.0011,neckline,'242224','wool',n=5)
+            # Inner lip, rounded roll and sewn-down outer edge. Asymmetry
+            # keeps the raised points from meeting directly below the chin.
+            rows=V([[1.261,.002,.024,.135,.133],[1.288,.004,.027,.152,.143],
+                    [1.327,.011,.036,.152,.147],[1.366,.024,.062,.146,.144],
+                    [1.394,.039,.079,.135,.133],[1.419,.055,.101,.127,.119],
+                    [1.438,.067,.118,.109,.104],[1.461,.077,.124,.089,.081],
+                    [1.478,.088,.128,.057,.054],[1.483,.092,.129,.020,.020]])
+            u,v=field(9,23)
+            y=PchipInterpolator([0,.68,.91,1.],[1.261,1.423,1.472,1.483])(v)
+            inside,outside,front,rear=PchipInterpolator(rows[:,0],rows[:,1:])(y).transpose(2,0,1)
+            widen=ease(1.293,1.390,y)
+            x=side*(inside+(outside-inside)*u)+widen*(.0035+.0018*np.sin(98*y))
+            x+=.0024*widen*np.sin(68*y+side*.31+2.8*u)
+            z=-(front+(rear-front)*u)
+            z-=.0023*np.sin(PI*u)+.0013*np.sin(2*PI*u+.26*np.sin(68*y))
+            z+=.0023*widen*np.sin(132*y-4*u+.69*side)*np.sin(PI*v)
+            y+=.0032*widen*(side+.65*np.sin(17*v+u))-.012*ease(.86,1.,v)
+            p=np.stack([x,y,z],axis=-1)
+            n=-side*unit(np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)))
+            plate(m,p,neckline,'323135',EXPOSED,flip=side>0,edges=(0,),edge_color=BLACK,thick=.0019)
+            m.tube(p[3:,-1],.0016,neckline,BLACK,'welt',n=5)
+            # Return the lapel underneath its upper edge, so even when
+            # seen from across the collar there is no exposed sheet.
+            lining=p[:,0]+Z*.011+side*X*.005
+            facing=lining+Z*.023+side*X*.012
+            m.grid(np.stack([facing,lining,p[:,0]]),neckline,NIGHT,'hide',flip=side<0)
+            under=p[:,-1]+Z*.017-side*X*.004-Y*.007
+            m.grid(np.stack([p[:,-1],under]),neckline,BLACK,'hide',flip=side<0)
+            stitching(m,p[:,2],n[:,2],neckline,'775e50',.0059)
+            stitching(m,p[:,-2],n[:,-2],neckline,'674f41',.0063)
+            m.tube(p[3:,-4],.00095,neckline,'393638','welt',n=4)
+
+        # A separate, stiff standing collar with twin seams. The outward
+        # flare and slight tilt echo the two raised points in the portrait.
+        u,v=field(33,9)
+        a=(2*u-1)*(PI-.675-.10*v)+.038*v
+        front=ease(.41,-.91,np.cos(a))
+        x=np.sin(a)*(.104-.009*v-.004*np.sin(PI*v))+.003*v
+        z=np.cos(a)*(.088-.016*v-.002*np.sin(PI*v))-.013-.021*front*(1-v)
+        y=1.417+.110*v-front*(.032-.021*v)+.003*np.cos(3*a+v)
+        y+=.011*v*np.sin(a+.45)-.003*v*np.sin(4*a+.12)
+        p=np.stack([x,y,z],axis=-1)
+        n=unit(np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)))
+        plate(m,p,neckline,'343438',EXPOSED,edges=(0,1,3),edge_color=BLACK,thick=.0021)
+        lining=p-n*.0045
+        m.grid(lining[::2],neckline,'141419','wool',flip=True)
+        stitching(m,p[-2],n[-2],neckline,'8b735f',.0065)
+        stitching(m,p[4],n[4],neckline,'6b5547',.0066)
+        m.tube(p[3],.0013,neckline,BLACK,'welt',n=4)
+        for k in [1,-2]:
+            m.rivet(p[5,k]+n[5,k]*.001,n[5,k],.0038,neckline,STEEL,n=8)
+
     def collar(self,index):
-        # Open-neck, low stand and high stand variations all share a fitted
-        # back. Measure at the nape and left and right points of the split.
+        if index==8:
+            self.open_stand()
+            return
+        # The stitched central inset sits underneath both breast panels.
+        u,v=field(8,13)
+        a=PI+.84*(u-.5)
+        y=1.248+.185*v
+        self.m.grid(self.at(a,y,.003),trunk_weights,HIDE,'hide')
+        y=np.linspace(1.277,1.414,11)
+        # Continue the change of grain from both shoulder panels across
+        # the sternum. The buckle and piping cover this overlapping seam.
+        u,v=field(12,5)
+        a=PI+.84*(u-.5)
+        h=1.373+.012*(2*u-1)**2
+        p=self.at(a,h+v*(1.414-h),.010+.009*v)
+        plate(self.m,p,trunk_weights,'373638',EXPOSED,edges=(2,),edge_color=BLACK)
+        stitching(self.m,p[1],self.n(a[1]),trunk_weights,'796351')
+        self.sew(np.full_like(y,PI),y,.008,BLACK,'welt',
+                 offset=.010+.012*ease(1.36,1.416,y),thickness=.0021)
+        # The remaining riders share a fitted back. Measure at the nape
+        # and left and right points of the split.
         height,gap,turn=[
             (74,.19,-.02),(83,.33,.06),(64,.48,-.09),(72,.31,-.04),
             (74,.44,.03),(71,.25,.01),(77,.36,-.05),(70,.37,.05),
-            (83,.67,-.10),(79,.37,.06),(71,.32,-.04)
+            None,(79,.37,.06),(71,.32,-.04)
         ][index]
         weight={'Chest':.72,'Neck':.28}
         u,v=field(35,8)
@@ -279,7 +401,7 @@ class Jacket:
             for k in (2,4):
                 tangent=unit(p[4,k+1]-p[4,k-1])
                 normal=unit(np.cross(tangent,p[5,k]-p[3,k]))
-                silver_star(self.m,p[4,k]+normal*.002,normal,weight,.0125)
+                silver_star(self.m,p[4,k]+normal*.003,normal,weight,.0125)
 
     def belt(self):
         # Leather backing keeps the belt and its keeper tabs snug over the
@@ -402,23 +524,39 @@ class Sleeve:
             self.m.rivet(self.at(self.s*.68,d,offset+.004),self.n(self.s*.68),.0032,self.weights,ANTIQUE,n=6)
 
     def body(self):
-        u,v=field(20,47)
+        u,v=field(25,50)
         a=u*TAU
         # Keep the loops close together in the bunched cloth above the elbow.
-        d=np.interp(v,[0,.11,.71,.905,1],[.583,.341,.135,.049,-.044])
-        folds=.0014*np.sin(5*a+24*d)*ease(.075,.133,d)
-        for k,(center,width,lift,angle) in enumerate([
-                (.086,.011,.0048,.016),(.121,.012,.0061,-.022),(.159,.010,.0072,.029),
-                (.199,.014,.0076,-.026),(.234,.010,.0072,.018),
-                (.267,.009,.0085,.018),(.303,.011,.0062,-.015)]):
-            t=(d-center-angle*np.cos(a+.32*k)-.008*np.sin(2*a+k*self.s)) / width
-            weight=.26+.60*ease(-.55,.98,np.cos(2*a+self.s*1.19*k))
-            folds+=weight*lift*(np.exp(-t*t)-.61*np.exp(-(t-1.38)**2))
-        p=self.at(a,d,folds-.006*ease(.286,.35,d)*(1-ease(.549,.574,d))-.008*ease(.570,.584,d))
-        shade=pigment(FELT)*(1.+32*folds[...,None])
+        d=np.interp(v,[0,.14,.71,.905,1],[.338,.289,.135,.049,-.044])
+        # Long slack panels over the upper arm break into shorter opposing
+        # pleats toward the elbow. Each crease dies along the sleeve.
+        sweep=a*self.s
+        pull=ease(.029,.099,d)*ease(.29,.19,d)
+        folds=.0022*np.sin(6*sweep+25*d+.71*np.sin(a*3))*pull
+        folds+=.0015*np.sin(9*sweep-9*d+.48*np.cos(a*3))*pull
+        for k,(centre,width,lift,lean,bias) in enumerate([
+                (.064,.011,.0043,.037,.68),(.112,.010,.0037,-.018,1.27),
+                (.142,.008,.0056,.034,2.85),(.172,.008,.0046,-.022,4.60),
+                (.193,.009,.0068,.017,2.79),(.210,.008,.0064,-.018,1.26),
+                (.229,.007,.0062,.023,3.54),(.250,.008,.0071,.016,1.11),
+                (.274,.011,.0095,-.010,4.15),(.306,.008,.0074,-.009,2.60)]):
+            axis=sweep-bias-.27*self.s
+            line=centre+lean*np.sin(axis+.72*self.s)+.004*np.sin(3*sweep+.92*k)
+            t=(d-line)/width
+            gather=.23+.91*ease(-.9,.87,np.cos(axis))
+            folds+=lift*gather*(np.exp(-t*t)-.71*np.exp(-(t-1.33)**2))
+        folds+=.0021*np.sin(211*d+4*np.cos(a)+np.sin(3*a))*ease(.131,.255,d)
+        folds=.76*gaussian_filter(folds,(.59,.46),mode=('nearest','wrap'))
+        folds[:,0]=folds[:,-1]=.5*(folds[:,0]+folds[:,-1])
+        # The upper sleeve turns under the stitched lip at the armhole.
+        # Taper the knit here so the inset can pivot inside the shoulder.
+        folds-=.018*ease(.078,.004,d)*ease(-.63,.27,self.s*np.sin(a))
+        folds-=.009*ease(.092,.047,d)*ease(.10,-.64,np.cos(a))
+        p=self.at(a,d,folds-.007*ease(.286,.34,d))
+        shade=pigment(FELT)*np.clip(1.+59*folds[...,None],.46,1.62)
         self.m.grid(p,self.weights,shade,'wool',closed=True)
         # A fitted armpit gusset joins the torso during overhead reaches.
-        u,v=field(11,10)
+        u,v=field(10,8)
         a=self.s*(-PI+u*PI)
         d=.122-.164*v
         p=self.at(a,d,-.005)
@@ -428,10 +566,22 @@ class Sleeve:
         t=ease(.17,.91,v)
         gusset={'Chest':t*t,self.cap:2*t*(1-t),self.upper:(1-t)**2}
         self.m.grid(p,gusset,NIGHT,'wool',flip=self.s<0)
+        # A continuous inset under the shoulder cap follows the clavicle
+        # rather than the rotating upper arm. The two overlap on the way
+        # up, keeping the armhole closed even at full overhead extension.
+        u,v=field(13,5)
+        a=TAU*u
+        x=self.top[0]-self.s*.086*(1-v)
+        y=1.392+.029*v+(.061-.016*v)*np.cos(a)
+        z=(.069-.014*v)*np.sin(a)
+        inset={'Chest':(1-v)**2,self.clav:2*v-v*v}
+        self.m.grid(np.stack([x,y,z],axis=-1),inset,FELT,'wool',flip=self.s<0,closed=True)
         a=np.full(13,self.s*.19)
         d=np.linspace(.113,.264,len(a))
         self.m.tube(self.at(a,d,.002),.0016,self.weights,ASH,'thread',n=4)
-        self.strap(.556,.013,.005,'belt',HIDE,False)
+
+    def gauntlet(self):
+        self.strap(.556,.010,.004,'belt',HIDE,False)
         self.strap(.573,.007,.003,'welt',NIGHT,False)
         # A flexible gusset closes the wrist under the stiff binding.
         # Pronating the hand compresses one side and stretches the other.
@@ -448,8 +598,9 @@ class Sleeve:
         u,v=field(16,8)
         a=self.s*(-.27+3.68*u)
         crown=np.sin(PI*u)**1.4
-        d=.054+j*.029-.030*(1.-crown)-v*(.071-.012*j)
-        radial=.007+.0038*crown+.0018*np.cos(PI*(v-.24))-.0034*j
+        d=.045+j*.024-.018*(1.-crown)-v*(.051-.007*j)
+        d+=.005*np.sin(2*PI*u+.46*j+.61*self.s)*(.85+.15*v)
+        radial=.005+.0025*crown+.0018*np.cos(PI*(v-.24))-.0025*j-.010*ease(.31,.94,v)
         p=self.at(a,d,radial)
         joint=self.scale if j==1 else self.upper
         plate(self.m,p,joint,'353336',EXPOSED,flip=self.s<0,
@@ -459,132 +610,92 @@ class Sleeve:
             self.m.rivet(p[2,k]+self.n(a[2,k])*.001,self.n(a[2,k]),.0034,joint,STEEL,n=6)
 
     def shoulderplate(self):
-        # One continuous piece of moulded leather. The cut follows the arm
-        # around the lower edge, then turns in over the shoulder toward the
-        # collar. A fitted overlap covers the transition into the yoke.
-        u=np.linspace(0,1,21)
-        a=self.s*(-.24+(PI+.48)*u)
+        # A single piece of hide runs from the chest, over the joint and
+        # back into the rear yoke. Only the outer edge moves with the arm.
+        # The sleeve and its gusset close the front when the elbow lifts.
+        m=self.m
+        x=abs(self.top[0])
+        u=np.linspace(0,1,25)
+        a=self.s*(-.34+(PI+.70)*u)
         arch=np.sin(PI*u)
         arc=np.cos(PI*u)
-        d=.027+.027*arch**1.15
-        r=.008+.002*arch
-        x=abs(self.top[0])
-        def saddle(base,span,y,rise,z):
-            return np.stack([self.s*(base+span*arch),y+rise*arch**.87,z*arc],axis=-1)
+        front=ease(.54,1.,u)
+        limb=self.at(a,.041+.020*front-.004*arch,.001)
+        limb[:,2]-=front*.011*arch
+        def saddle(inset,reach,start,rise,depth,drop):
+            span=x-inset+reach*arch**.81
+            y=start+rise*arch**.99-drop*front
+            z=depth*arc-.006*front-front*.007*arch
+            return np.stack([self.s*span,y,z],axis=-1)
+        # Set the leather closer to the shoulder blade than the breast.
+        # Turning the front corner inward removes the abrupt step where
+        # a symmetric cylindrical cap would sit away from a crossed arm.
+        end=ease(.40,.97,abs(arc))[:,None]
         guides=[
-            self.at(a,d,r),
-            self.at(a,d*.67,r),
-            self.at(a,.016,r),
-            self.at(a,-.002+.008*(1-arch)**2,r),
-            saddle(x-.040,.088,1.412,.052,.081),
-            saddle(x-.059,.055,1.414,.059,.087),
-            saddle(x-.078,.032,1.417,.063,.089),
-            saddle(x-.106,.010,1.424,.056,.085)
+            mix(limb,saddle(.038,.095,1.381,.025,.102,.013),end),
+            saddle(.042,.097,1.388,.042,.105,.013),
+            saddle(.049,.095,1.396,.052,.107,.012),
+            saddle(.058,.089,1.403,.053,.105,.008),
+            saddle(.071,.070,1.408,.058,.102,.005),
+            saddle(.085,.052,1.414,.056,.095,.003),
+            saddle(.099,.026,1.425,.049,.086,.001),
+            saddle(.113,.012,1.434,.042,.073,.001)
         ]
-        p=curve(guides,np.linspace(0,1,18),True)
-        profile=np.linspace(0,1,len(p))[:,None]
-        p[...,1]-=.010*ease(.71,1.,u)*(1.-profile)**.29
-        p[...,1]+=.004*ease(1.,.12,profile)*np.sin(2*PI*u+.12*self.s)
-        p[...,0]+=.0016*self.s*np.sin(3*PI*u+.71)*np.sin(profile*PI)
-        p[...,2]+=.0015*np.sin(5*PI*u+.32)*np.sin(profile*PI)
-        p[...,2]*=1.-.075*ease(.48,1.,profile)
-        normals=unit(np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)))*self.s
+        p=curve(guides,np.linspace(0,1,17),True)
+        t=np.linspace(0,1,len(p))[:,None]
+        # Tension lines run from the arm opening toward the neck. Their
+        # peaks stay shallow and lose height at the turned hem.
+        kink=np.sin(PI*t)**.72
+        p[...,1]+=.0026*np.sin(5*PI*u+.78*self.s+1.42*t)*kink
+        p[...,1]+=.0021*np.sin(10*PI*u+.59*self.s-3*t)*kink
+        p[...,2]+=.0017*np.sin(6*PI*u+1.17*self.s+5*t)*kink
+        p[...,0]+=self.s*.0015*np.cos(8*PI*u+5*t)*kink
+        n=unit(np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)))*self.s
         def weight(points):
-            # The collar end stays on the torso. Further out the cap can
-            # pivot with the arm without pulling the neckline out of shape.
-            d=(self.top-points)@self.frame[:,1]
-            collar=ease(x+.011,.095,abs(points[:,0]))*ease(.033,-.028,d)
-            high=ease(.039,-.024,d)
-            return {'Chest':collar,self.cap:(1-collar)*high,self.scale:(1-collar)*(1-high)}
-        m=self.m
-        # The lip rolls under the top plate and onto the lined sleeve.
-        bottom=self.at(a,d-.006,-.006)
-        m.grid(np.stack([bottom,p[0]]),weight,NIGHT,'wool',flip=self.s<0)
-        plate(m,p[:8],weight,'37363a',EXPOSED,flip=self.s<0,edges=(0,1,2),edge_color=BLACK,thick=.0017)
-        stitching(m,p[1],normals[1],weight)
-        n=normals[7:]
-        q=p[7:]+n*.0020
-        m.grid(np.stack([p[7],q[0]]),weight,BLACK,'hide',flip=self.s<0)
-        plate(m,q,weight,'39383a',EXPOSED,flip=self.s<0,edges=(0,1,2,3),edge_color=BLACK,thick=.0021)
-        stitching(m,q[1],n[1],weight)
-        stitching(m,q[-2],n[-2],weight)
-        # A return underneath the inner rim keeps the overlap closed as
-        # the shoulder rolls forward when the forearms cross.
-        rim=np.concatenate([q[:,0],q[-1,1:],q[-2::-1,-1]])
-        lining=rim.copy()
-        lining[:,0]*=.83
-        lining[:,1]-=.021
-        lining[:,2]*=.68
-        m.grid(np.stack([rim,lining]),weight,NIGHT,'hide',flip=self.s<0)
-        for k in (3,-4):
-            for patch,axes,col in ((p,normals,STEEL),(q,n,ANTIQUE)):
-                v=axes[2,k]
-                m.rivet(patch[2,k]+v*.001,v,.0044,weight,col,n=7)
+            lateral=abs(points[:,0])
+            outer=ease(x-.090,x+.055,lateral)
+            lift=ease(x-.030,x+.061,lateral)
+            # The front of the armhole follows the deltoid as the arm
+            # folds across the chest. The top still rests on the yoke.
+            front=ease(-.016,-.104,points[:,2])*ease(1.451,1.369,points[:,1])
+            reach=front*ease(x-.094,x-.027,lateral)
+            outer+=.63*reach*(1.-outer)
+            lift+=.25*reach*(1.-lift)
+            return {'Chest':1-outer,self.cap:outer*(1-lift),self.scale:outer*lift}
+        # A softly turned lip with a tapered edge lies against the
+        # knitted sleeve. The lining runs beneath both adjoining surfaces.
+        edge=p[0]
+        rim=edge-n[0]*.003
+        inside=self.at(a,.030+.011*front,-.018)
+        underside=mix(rim,inside,.56)+Y*.004
+        lining=np.stack([inside,underside,rim,edge])
+        def turn(q):
+            t=np.repeat([1.,.54,0.,0.],len(edge))
+            leather,knit=weight(q),self.weights(q)
+            return {bone:(1-t)*leather.get(bone,0.)+t*knit.get(bone,0.)
+                    for bone in ('Chest',self.clav,self.cap,self.scale,self.upper)}
+        m.grid(lining,turn,'201f22','wool',flip=self.s<0)
+        tone=pigment('38373b')*(1+.089*np.sin(u*13+t*5)+.062*np.cos(u*7-t*9))[...,None]
+        plate(m,p,weight,tone,EXPOSED,flip=self.s<0,edges=(0,1,2),edge_color='25252a',thick=.00155)
+        stitching(m,p[1],n[1],weight,'867360',.0061)
+        # A pair of worked seams follows the outer perimeter. A narrower
+        # binding overlaps the yoke close to the neck.
+        m.tube(p[2]+n[2]*.0005,.0010,weight,'39383a','welt',n=4)
         for k in (1,-2):
-            v=n[-3,k]
-            m.rivet(q[-3,k]+v*.0006,v,.004,weight,STEEL,n=6)
+            stitching(m,p[:,k],n[:,k],weight,'806956',.0066)
+        stitching(m,p[-3],n[-3],weight,'695747')
+        for k in (3,-4):
+            m.rivet(p[3,k]+n[3,k]*.001,n[3,k],.0034,weight,STEEL,n=7)
+        for k in (0,-1):
+            lining=p[:,k].copy()
+            lining[:,0]*=.86
+            lining[:,1]-=.012
+            lining[:,2]*=.81
+            m.grid(np.stack([p[:,k],lining]),weight,'28262a','wool',flip=(k==0)==(self.s<0))
 
-    def fingertips(self,p,tri,uv,weights,cut,distal):
-        # Split the hand at the four first joints and the thumb joint.
-        # Interpolate each new vertex on its parent edge so that the new
-        # seam and its two sides stay together when the grip curls shut.
-        from mesh import norms
-        corners=V(tri)
-        normal=norms(p,corners)
-        # The shallow nail beds face away from the palm. A restrained
-        # highlight follows the tips under closed or half gloves.
-        back=normal@self.frame[:,0]*self.s
-        nail=distal*ease(.45,.8,back)
-        lanes=np.column_stack([p,normal,uv,*weights.values(),nail])
-        exposed=cut>0
-        across=np.ptp(exposed[corners].astype(int),axis=1).astype(bool)
-        edge_ids={}
-        new=[]
-        cuffs=[]
-        pieces=[[],[]]
-        for face in corners[across]:
-            polys=[[],[]]
-            ends=[]
-            for a,b in zip(face,np.roll(face,-1)):
-                polys[int(exposed[a])].append(a)
-                if exposed[a]==exposed[b]:continue
-                key=tuple(sorted((a,b)))
-                if key not in edge_ids:
-                    t=cut[a]/(cut[a]-cut[b])
-                    edge_ids[key]=len(p)+len(new)
-                    new.append(mix(lanes[a],lanes[b],t))
-                k=edge_ids[key]
-                ends.append(k)
-                for poly in polys:poly.append(k)
-            cuffs.append(ends)
-            for part,poly in zip(pieces,polys):
-                for j in range(2,len(poly)):part.append([poly[0],poly[j-1],poly[j]])
-        lanes=np.vstack([lanes,new])
-        def bind(samples):
-            return {name:samples[:,8+i] for i,name in enumerate(weights)}
-        for i,part in enumerate(pieces):
-            faces=np.vstack([part,corners[~across&(exposed[corners[:,0]]==i)]])
-            ids,indices=np.unique(faces,return_inverse=True)
-            data=lanes[ids]
-            # Only the fingertips occupy the neutral suede inset. The runtime
-            # restores the selected skin colour there for half gloves.
-            tex=tile('matte' if i else 'hide',data[:,6],data[:,7])
-            tint=pigment('333137')*(1.+data[:,[-1]]*V([.33,.23,.39]))
-            self.m.append(data[:,:3],indices.reshape(-1,3),tex,bind(data),tint,normal=data[:,3:6])
-
-        rim=lanes[len(p):]
-        above=unit(rim[:,3:6])
-        along=perp(above,self.frame[:,1])
-        lifted=rim[:,:3]+.0009*above
-        band=np.vstack([lifted+.0026*along,lifted-.0014*along])
-        a,b=(V(cuffs)-len(p)).T
-        c,d=a+len(rim),b+len(rim)
-        halves=np.vstack([np.column_stack([a,b,c]),np.column_stack([c,b,d])])
-        strip=np.vstack([rim,rim])
-        tex=tile('welt',strip[:,6],np.repeat([.05,.95],len(rim)))
-        self.m.append(band,halves,tex,bind(strip),'3f3835',normal=strip[:,3:6])
-
-    def glove(self):
+    def hand_mesh(self):
+        # The fitted climbing glove and the exposed hand share the same
+        # joint centres, palm surface, finger spread and grip geometry.
         p=morph({'caucasian-female-young':.67,'caucasian-male-young':.33,'universal-female-young-maxmuscle-averageweight':.27})
         b=bones(p)
         wrist=b['wrist.R'][0]
@@ -629,9 +740,28 @@ class Sleeve:
         d=-local[:,1]+local[:,2]*.15
         curl=ease(.075*self.size,.10*self.size,d)*(1-thumb)
         tip=ease(.110*self.size,.133*self.size,d)*(1-thumb)
-        weights={self.hand:1-curl-thumb,'Fingers'+self.suffix:curl-tip,'Tips'+self.suffix:tip,'Thumb'+self.suffix:thumb}
-        cut=mix(d-.105*self.size,-local[:,1]-.059*self.size,thumb)
-        self.fingertips(points,tri,uv,weights,cut,distal)
+        # Only the proximal wrist flexes into the forearm. The palm and
+        # fingers keep their calibrated shape and grip pivot at every pose.
+        bridge=ease(.001,.030,local[:,1])*(1-thumb)
+        weights={self.hand:1-curl-thumb-.91*bridge,self.cuff:.63*bridge,self.fore:.28*bridge,
+                 'Fingers'+self.suffix:curl-tip,'Tips'+self.suffix:tip,'Thumb'+self.suffix:thumb}
+        normal=norms(points,tri)
+        back=normal@self.frame[:,0]*self.s
+        nail=distal*ease(.45,.8,back)
+        warmth=ease(.062,.105,d)*ease(.15,.113,d)
+        tone=pigment('333137')*(1.+nail[:,None]*V([.19,.16,.22])-warmth[:,None]*V([0.,.065,.07]))
+        self.m.append(points,tri,tile('matte',*uv.T),weights,tone,normal=normal)
+        # Find the open boundary of the hand topology. Save its exact
+        # positions and normals for the forearm to meet under wrist twist.
+        edges=np.vstack([tri[:,[i,(i+1)%3]] for i in range(3)])
+        pairs,hits=np.unique(np.sort(edges,axis=1),axis=0,return_counts=True)
+        rim=np.unique(pairs[hits==1])
+        theta=np.arctan2(local[rim,0],local[rim,2])%TAU
+        order=rim[theta.argsort()]
+        ring=np.r_[order,order[0]]
+        self.wrist=points[ring],normal[ring],{bone:values[ring] for bone,values in weights.items()}
+
+    def knuckles(self):
         # A shaped, padded back fits over the knuckles. Keep the underside
         # of the fingers unobstructed for the ledge and cylinder grips.
         u,v=field(13,10)
@@ -652,7 +782,7 @@ class Sleeve:
     def build(self):
         self.body()
         self.shoulderplate()
-        self.glove()
+        self.hand_mesh()
 
 def trousers(m,male):
     cloth=obj(group_name='helper-tights')
@@ -912,10 +1042,7 @@ def equipment(m,male):
 # Each cut has one common garment and a detachable layer per rider. The
 # layers use the same atlas and bind pose as the two climbing-knife states.
 RIDERS_BY_CUT={'f':(0,1,6),'m':(2,3,4,5,7,8,9,10)}
-FOREARMS={
-    6:('bd876f',-1), 7:('a67058',-1), 8:('a16c56',-1),
-    9:('ad7761',1), 10:('c99278',1),
-}
+
 
 def bare_arm(sleeve,index,a,d):
     skin,_=FOREARMS[index]
@@ -925,87 +1052,63 @@ def bare_arm(sleeve,index,a,d):
     color=tint*(1.-.23*ease(.389,.333,d)[...,None]*V([.55,1.,1.]))
     muscle=.046*np.cos(2*a+.6)*np.exp(-((d-.407)/.066)**2)
     tendon=.025*np.sin(7*a+sleeve.s*d*13)*ease(.423,.514,d)
-    return color*(1.+muscle+tendon-.15*ease(.518,.556,d))[...,None]
-
-def arm_ink(sleeve,index):
-    # Tapered strokes in sleeve angle and distance from the shoulder. Keep
-    # the ink thin and flush against the arm as the elbow bends.
-    def curl(keys,width=.009):
-        t=np.linspace(0,1,23)
-        a,d=curve(keys,t).T
-        tangent=unit(np.stack([.045*np.gradient(a),np.gradient(d)],axis=1))
-        r=.86*width*np.sin(t*PI)**.78*(.64+.36*np.sin(t*PI*2))
-        # Four stops feather both edges into skin. Ink still picks up the
-        # surface texture and the shadows between the wrist and sleeve.
-        edge=V([-1.,-.69,.69,1.])
-        a=sleeve.s*(a[:,None]+tangent[:,1,None]*edge*r[:,None]/.045)
-        d=d[:,None]-tangent[:,0,None]*edge*r[:,None]
-        p=sleeve.at(a,d,.0029)
-        strength={6:.66,7:.64,8:.69,9:.74,10:.57}[index]
-        ink=1.-strength*V([.18,1.,1.,.18])[:,None]*V([1.,.98,.85])
-        sleeve.m.grid(p,sleeve.weights,bare_arm(sleeve,index,a,d)*ink,'matte',flip=sleeve.s>0)
-    if index==6:
-        # Imogen has open spirals, with long, fine tapering tails.
-        curl([[-.5,.38],[.56,.413],[1.72,.426],[2.24,.396],[1.57,.373],[1.12,.391],[1.46,.406]],.007)
-        curl([[2.81,.358],[2.54,.418],[1.48,.466],[.77,.442],[1.4,.428]],.006)
-        curl([[.24,.414],[.63,.462],[1.67,.488],[2.36,.529]],.006)
-        curl([[2.83,.403],[2.41,.463],[1.92,.474],[2.16,.445]],.0045)
-        curl([[-.39,.447],[.37,.480],[.022,.506],[-.92,.479],[-1.04,.438]],.005)
-        curl([[-.68,.480],[.47,.535],[1.70,.515],[2.23,.503],[2.78,.474]],.0032)
-    elif index==9:
-        # Garrick's curling dark plumes overlap in broad, ragged bands.
-        curl([[-.31,.345],[.73,.364],[2.15,.400],[2.45,.424],[2.94,.445]],.014)
-        curl([[.36,.350],[1.21,.353],[2.35,.371],[2.77,.410],[2.46,.401]],.008)
-        curl([[.29,.373],[1.11,.387],[1.59,.414],[1.16,.419],[.79,.397]],.012)
-        curl([[.17,.391],[.71,.428],[1.78,.441],[2.23,.414],[1.69,.407]],.008)
-        curl([[1.57,.425],[1.74,.445],[2.38,.469],[2.90,.458],[3.29,.419]],.010)
-        curl([[2.17,.431],[2.71,.472],[2.55,.501],[1.84,.477]],.009)
-        curl([[-.11,.423],[.68,.452],[1.27,.491],[2.38,.518]],.011)
-        curl([[1.36,.452],[1.88,.474],[2.13,.489],[2.5,.491]],.005)
-        curl([[.11,.447],[.54,.502],[1.40,.524],[1.84,.544]],.008)
-        curl([[-.36,.393],[.07,.453],[.42,.467],[.91,.467]],.006)
-    elif index==8:
-        # The dancing, split tails echo the mark above Xaden's collar.
-        for k in range(3):
-            d=.385+k*.025
-            curl([[-.57,d+.079],[.41,d+.041],[1.09,d+.029],[1.99,d-.008],[2.80,d-.057],[3.35,d-.048]],.009-k*.001)
-        curl([[-1.77,.403],[-1.22,.462],[-.85,.468],[-.26,.433]],.008)
-        curl([[-1.65,.451],[-.84,.51],[.32,.485],[1.48,.44],[1.93,.433]],.009)
-        curl([[.23,.535],[.94,.494],[1.63,.476],[2.48,.453],[3.31,.393]],.008)
-        curl([[.47,.553],[1.19,.524],[2.13,.487],[2.86,.45]],.005)
-    elif index==7:
-        for k in range(3):
-            d=.449+k*.026
-            curl([[-.92,d+.037],[.26,d+.022],[1.36,d],[2.28,d-.037],[2.92,d-.054]],.0072-k*.0011)
-        curl([[.77,.419],[1.78,.398],[2.07,.394],[2.64,.367]],.0045)
-        curl([[1.68,.466],[1.92,.486],[2.40,.524],[3.28,.542]],.005)
-    else:
-        # Fine, branching lines leave most of Liam's forearm clear.
-        curl([[-.39,.362],[.72,.397],[1.46,.406],[2.41,.393],[2.03,.373],[1.73,.380]],.0048)
-        curl([[-.61,.387],[.54,.437],[1.55,.429],[2.81,.389]],.006)
-        curl([[.31,.389],[1.15,.385],[1.71,.358],[2.06,.371],[1.79,.387]],.0034)
-        curl([[.79,.427],[1.39,.458],[2.28,.484],[2.94,.495]],.003)
-        curl([[1.05,.420],[1.6,.441],[2.36,.448],[2.94,.421]],.0028)
+    return color*(1.+muscle+tendon-.03*ease(.518,.556,d))[...,None]
 
 def forearm(sleeve,index):
     m=sleeve.m
     if index in FOREARMS:
-        _,marked=FOREARMS[index]
-        u,v=field(29,19)
+        # The sleeve ends at the elbow, so an exposed wrist must articulate
+        # with the hand, including at the extreme bends on bars and ropes.
+        wrist,normal,seam=sleeve.wrist
+        u,v=field(len(wrist),20)
         a=TAU*u
-        d=.555-v*.227
-        m.grid(sleeve.at(a,d,.001),sleeve.weights,bare_arm(sleeve,index,a,d),'matte',closed=True)
-        if sleeve.s==marked:
-            arm_ink(sleeve,index)
-        u,v=field(21,20)
+        d=.552-v*.224
+        p=sleeve.at(a,d,.001)
+        p[0]=wrist
+        p[1]=mix(p[2],wrist,.61)
+        weights=sleeve.weights(p.reshape(-1,3))
+        n=len(wrist)
+        for bone in (sleeve.hand,sleeve.cuff,sleeve.fore):weights[bone][:n]=seam[bone]
+        weights[sleeve.cuff][n:2*n]=.29
+        weights[sleeve.fore][n:2*n]=.71
+        m.grid(p,weights,bare_arm(sleeve,index,a,d),uv=surface(index,sleeve.s,u,v),closed=True)
+        m.meshes[m.layer][-1][0]['NORMAL'][:n]=normal
+        u,v=field(23,22)
         a=TAU*u
-        d=.354-.125*v+.007*np.sin(2*a+1.4*v)+.004*np.cos(3*a+v*6.)
-        roll=.009+.0053*np.sin(v*PI*7+1.4*np.sin(a)+.8*np.sin(a*3))
-        roll+=.0015*np.sin(v*PI)+.0022*np.sin(v*PI*5+2*np.sin(2*a))
-        edge=ease(0,.11,v)*ease(1,.80,v)
-        p=sleeve.at(a,d,roll*edge+.0025)
-        m.grid(p,sleeve.weights,'302f32','wool',closed=True)
+        # The rolled cuff follows the flexure instead of forming a band
+        # around it. Loose folds are fuller on the inside of the elbow.
+        sweep=a*sleeve.s
+        turn=sweep+.39*sleeve.s
+        d=.361-.141*v+.006*np.sin(turn+.76*v)+.0042*np.cos(3*turn-1.73*v)
+        roll=.007+.0016*np.sin(6*turn+.7*v)
+        for i,(height,lean,phase) in enumerate([(.12,.084,1.1),(.31,-.062,3.9),
+                                              (.52,.069,2.4),(.68,-.103,.2),(.87,.074,4.3)]):
+            path=height+lean*np.sin(turn+phase)+.022*np.cos(3*turn-i)
+            t=(v-path)/.057
+            pull=.72+.46*np.sin(turn-.64*i)
+            roll+=.008*pull*(np.exp(-t*t)-.62*np.exp(-(t+1.55)**2))
+        roll=gaussian_filter(roll,(.36,.38),mode=('nearest','wrap'))
+        roll[:,0]=roll[:,-1]=.5*(roll[:,0]+roll[:,-1])
+        hem=.007*np.exp(-((v-.057)/.050)**2)
+        edge=ease(0,.084,v)*ease(1,.83,v)
+        p=sleeve.at(a,d,np.maximum(roll*edge,.0011)+.0032+hem)
+        shade=pigment('302f32')*np.clip(.57+45*roll[...,None],.43,1.41)
+        def folded(q):
+            # A smooth transfer over the elbow prevents a hard peak
+            # when two opposed sleeves press against one another.
+            dist=(sleeve.top-q)@sleeve.frame[:,1]
+            t=ease(HUMERUS-.064,HUMERUS+.056,dist)
+            cloth={sleeve.upper:(1-t)**3,sleeve.elbow:3*t*(1-t),sleeve.fore:t**3}
+            fore=sleeve.weights(q)
+            cuff=ease(.309,.326,dist)
+            return {key:mix(value,fore[key],cuff) for key,value in cloth.items()}
+        m.grid(p,folded,shade,'wool',closed=True)
+        stitching(m,p[1],sleeve.n(a[1]),folded,'4d4641',.0061)
+        lining=sleeve.at(a[0],d[0]-.007,-.006)
+        m.grid(np.stack([lining,p[0]]),folded,'222124','wool',closed=True)
     else:
+        sleeve.gauntlet()
+        sleeve.knuckles()
         # Reinforced climbing sleeves. Sawyer wears weathered oxblood
         # bracers. The riders with heavier shoulder lames use iron guards.
         u,v=field(19,11)
@@ -1048,7 +1151,7 @@ def silver_star(m,center,n,weight,radius):
 def rank_stars(coat,count):
     for j in range(count):
         a=PI-(.235+j*.148)
-        center=coat.at(a,1.394+.003*j,.021)
+        center=coat.at(a,1.388+.003*j,.024)
         n=unit(coat.n(a)+Y*.32)
         silver_star(coat.m,center,n,'Chest',.014)
 
@@ -1059,22 +1162,29 @@ def tab_closure(coat,index):
     m=coat.m
     levels={1:(1.243,1.321,1.398),2:(1.154,1.232),3:(1.176,1.284,1.382),
             4:(1.234,1.306,1.38),5:(1.158,1.263,1.354),
-            6:(1.254,1.337),7:(1.197,1.304),8:(1.208,1.271),
+            6:(1.254,1.337),7:(1.197,1.304),8:(1.248,1.314),
             9:(1.192,1.284),10:(1.198,1.292,1.376)}
-    size=1.1 if index in (4,6,10) else .94
+    size=1.03 if index in (4,6,10) else .86 if index==8 else .94
     for level in levels[index]:
-        t=np.linspace(0,1,11)
-        a=PI+(.31-.62*t)*size
-        y=level+.004*np.sin(t*PI)
-        extra=.008*ease(1.362,1.408,level)
-        width=.0125*size*(.43+.57*ease(1.,.83,t))
-        coat.sew(a,y,width,HIDE,'belt',offset=.013+extra,thickness=.0023)
-        loc=a[4]
-        n=coat.n(loc)
-        center=coat.at(loc,y[4],.017+extra)
-        buckle_at(m,center,n,X,.026*size,.031*size,trunk_weights,
-                  NICKEL if index in (3,6,10) else ANTIQUE,.0021)
-        m.rivet(coat.at(a[-3],y[-3],.016+extra),coat.n(a[-3]),.0038,trunk_weights,STEEL,n=6)
+        t=np.linspace(0,1,15)
+        a=PI+(.28-.585*t)*size
+        y=level+.002*np.sin(t*PI)+(.013 if index==8 else .005)*(.48-t)
+        # Taper the loose end. Follow the contours of the centre placket
+        # and close the last few millimetres under the metal keeper.
+        middle=ease(.062,.016,abs(np.sin(a))*.18)
+        extra=.006*ease(1.36,1.391,level)+(.007 if index==8 and level>1.27 else 0.)
+        offset=.009+(.005+extra)*middle
+        if index==8:offset-=.005*(ease(.22,.0,t)+ease(.78,1.,t))
+        width=.0112*size*(.12+.88*ease(1.04,.79,t))
+        q=coat.sew(a,y,width,HIDE,'belt',offset=offset,thickness=.0019)
+        edge=coat.n(a)
+        for side in [2,3]:stitching(m,q[side],edge,trunk_weights,'766251',.006)
+        loc=a[6]
+        n=edge[6]
+        center=coat.at(loc,y[6],offset[6]+.004)
+        buckle_at(m,center,n,X,.022*size,.027*size,trunk_weights,
+                  NICKEL if index in (3,6,10) else STEEL if index==8 else ANTIQUE,.00185)
+        m.rivet(coat.at(a[-4],y[-4],offset[-4]+.002),edge[-4],.0032,trunk_weights,STEEL,n=6)
 
 def baldric(coat,side,width):
     # The diagonal shoulder belt wraps continuously across front and back
@@ -1085,12 +1195,21 @@ def baldric(coat,side,width):
     gap=.011+.007*np.sin(PI*t)**2+.006*ease(.62,.84,t)-.024*ease(.85,.98,t)
     back=coat.at(a,y,gap-.004)
     front=coat.at(PI-a,y,gap+.002)
-    x=side*(.131 if coat.male else .116)
-    over=curve([back[-1],[x,1.453,.038],[x,1.466,0.],[x,1.453,-.038],front[-1]],np.linspace(0,1,10))[1:-1]
+    # The baldric rises over the yoke in a continuous curve. Keep the
+    # edges tangent to both panels as the belt rounds the shoulder.
+    x=side*.139
+    t0=np.linspace(0,1,10)[1:]
+    back[-9:]=curve([back[-10],[side*.107,1.363,.130],[side*.126,1.405,.118],
+                     [x,1.438,.096],[x,1.463,.068]],t0)
+    front[-9:]=curve([front[-10],[side*.106,1.354,-.139],[side*.126,1.400,-.128],
+                      [x,1.433,-.111],[x,1.456,-.090]],t0)
+    over=curve([back[-1],[x,1.476,.035],[x,1.479,-.010],[x,1.473,-.051],front[-1]],np.linspace(0,1,10))[1:-1]
     strap=np.vstack([back,over,front[::-1]])
-    on=unit(over-V([side*.095,1.405,0.]))
+    on=unit(over-V([x,1.405,0.]))
     outward=np.vstack([coat.n(a),on,coat.n(PI-a)[::-1]])
-    outward[24:38]=unit(strap[24:38]-V([side*.094,1.403,0.]))
+    rise=ease(16,23,np.arange(len(strap)))*ease(45,38,np.arange(len(strap)))
+    rounded=unit(strap-V([x*.86,1.389,0.]))
+    outward=unit(mix(outward,rounded,rise[:,None]))
     region_profile(coat.m,strap,width,.0035,trunk_weights,'403b39','belt',outward)
     for border in [-1,1]:
         tangent=unit(np.gradient(strap,axis=0))

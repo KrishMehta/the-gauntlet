@@ -123,13 +123,13 @@ def beard_growth(index,x,y,z,lip):
     clear=ease(.85,1.28,np.hypot(a/23.,(lip+.12)/8.75))
     growth*=clear*ease(77,61,a)
     if index==8:
-        growth*=.39+.61*ease(-39,-69,y)
+        growth*=.46+.54*ease(-39,-69,y)
     return growth,upper,side
 
 
 def beard(rng,index,uv,x,y,z,lip,shape):
     """Grade growth by anatomical region, then lay individual short hairs."""
-    amount=[0,0,.04,.14,0,1.,0,.045,.35,.19,.03][index]
+    amount=[0,0,.04,.14,0,1.,0,.045,.46,.19,.03][index]
     growth,upper,side=beard_growth(index,x,y,z,lip)
     # The face island is rotated. Its horizontal texture direction leads
     # from the forehead toward the chin, with the whiskers sweeping out.
@@ -148,18 +148,22 @@ def beard(rng,index,uv,x,y,z,lip,shape):
 def relic(x,y,z):
     """Tapered ink branches around the left side of the throat."""
     azimuth=np.arctan2(-x,-z-19)*50+4.2-3.4*np.sin(.134*(y-1506))
+    azimuth+=.14*np.sin(.86*y-.51*x)+.075*np.sin(.92*y+.27*x)
     line=np.zeros_like(x)
     paths=[
         # Each station is (height above the ground, arc around neck, radius).
-        [(1450,3,.2),(1474,17,3.4),(1496,25,2.),(1515,37,3.4),
-         (1530,53,3.1),(1548,62,1.3),(1565,66,.05)],
-        [(1471,39,.1),(1499,42,2.5),(1519,55,4.1),
-         (1539,62,2.2),(1565,66,.05)],
-        [(1474,70,.1),(1495,71,4.8),(1512,69,4.4),(1534,67,2.2),(1564,66,.05)],
-        [(1477,82,.1),(1503,81,2.6),(1515,76,1.7),(1534,69,.05)],
-        [(1495,14,.05),(1508,25,1.15),(1515,36,1.),(1524,45,.1)],
-        [(1517,23,.05),(1530,38,1.6),(1535,49,1.7),(1544,60,.05)],
+        [(1401,-2,.10),(1443,6,.9),(1478,16,2.4),(1496,25,1.8),
+         (1515,37,3.25),(1530,53,3.1),(1548,62,1.3),(1574,78,.05)],
+        [(1427,28,.1),(1458,31,.85),(1492,40,2.4),(1519,55,3.9),
+         (1539,62,2.2),(1574,78,.05)],
+        [(1442,66,.1),(1483,72,3.8),(1509,69,4.1),(1534,67,2.2),(1574,78,.05)],
+        [(1461,82,.1),(1503,81,2.5),(1515,76,1.7),(1534,69,.05)],
+        [(1466,11,.05),(1480,12,.8),(1494,19,1.3),(1508,25,1.15),
+         (1515,36,1.),(1524,45,.1)],
+        [(1476,16,.1),(1494,12,.7),(1499,12,.15)],
+        [(1517,23,.05),(1530,38,1.45),(1535,49,1.5),(1544,60,.05)],
         [(1532,36,.05),(1540,47,1.0),(1548,55,.1)],
+        [(1461,35,.1),(1486,45,1.1),(1502,47,.3),(1513,52,.05)],
     ]
     from scipy.interpolate import PchipInterpolator
     for path in paths:
@@ -175,7 +179,9 @@ def relic(x,y,z):
 def details(f,image,valid,coord):
     i=f.index
     rng=np.random.default_rng(120093+i)
-    uv=np.nonzero(valid&(coord[:,:,2]<16))
+    # The jaw shades the nape all the way around the open collar.
+    # A hard cut through the neck would leave a visible line on rotation.
+    uv=np.nonzero(valid if i==8 else valid&(coord[:,:,2]<16))
     x,h,z=coord[uv].T
     y=h-f.joints['eye.R'][0,1]*1000
     lip=h-f.points[474,1]*1000
@@ -187,9 +193,9 @@ def details(f,image,valid,coord):
     # Warm capillaries on the cheeks and bridge of the nose. Vary exposure,
     # eye shadow and lip tones between portraits while retaining the pores.
     albedo=image[uv]
-    redness=[.09,.035,.047,.064,.17,.07,.108,.041,.059,.08,.071][i]
+    redness=[.09,.035,.047,.064,.17,.07,.108,.041,.039,.08,.071][i]
     albedo*=1.-(redness*(cheek+nose*.82))[:,None]*np.array([.22,1.,.56])
-    shadow=[.15,.12,.15,.12,.17,.1,.33,.16,.21,.12,.12][i]
+    shadow=[.15,.12,.15,.12,.17,.1,.215,.135,.125,.12,.12][i]
     albedo*=1.-(eye*shadow)[:,None]*np.array([.95,1.,.89])
     mouth=ease(26,18,a)*ease(11,6,abs(lip+.06*a))*front
     albedo*=1.-(mouth*(.14 if not f.male else .074))[:,None]*[.36,1.,.29]
@@ -219,13 +225,32 @@ def details(f,image,valid,coord):
         albedo*=1.-hair[:,None]*[.95,.91,.87]
     if i==8:
         # Dark, faded ink under the surface, visible above the collar.
-        ink=relic(x,h,z)
-        albedo*=1.-ink[:,None]*[.67,.595,.51]
-        # Raised pale scar with a muted pink margin and healed irregularities.
-        scale=ease(-26,-10,y)*ease(43,23,y)*front
-        d=wound(x,y)+rng.normal(0,.094,len(x))
-        rim=scale*ease(2.3,.33,abs(d))
-        albedo*=1.-rim[:,None]*[.22,.39,.31]
-        core=scale*ease(.98,.27,abs(d-.21))
-        albedo+=core[:,None]*[64,55,52]
+        # The shadow beneath the mandible covers both UV islands. Vary
+        # it around the sternocleidomastoid, ending in the shirt opening.
+        throat=ease(1573,1538,h)*ease(-103,-70,z)
+        low=ease(1483,1437,h)
+        notch=np.exp(-((a-17-(h-1404)*.26)/8.8)**2)
+        hollow=np.exp(-((a-28-(h-1404)*.18)/13.2)**2)
+        sides=ease(6,56,a)
+        # Compression where the jaw meets the throat, with a shallow
+        # groove below the larynx and a soft highlight on each tendon.
+        valley=np.exp(-((a-6)/9.)**2-((h-1452)/14.)**2)
+        cords=np.exp(-((a-16.-(h-1450)*.53)/5.8)**2-((h-1487)/60.)**2)
+        ao=.17*throat+.15*low+(.14*sides+.10*hollow-.078*notch)*low
+        ao+=.064*valley-.060*cords
+        ao*=1.-.62*ease(0.,56.,z)*ease(1490.,1550.,h)
+        ao+=.085*np.exp(-((h-1534)/22.)**2)*throat
+        albedo*=1.-ao[:,None]*[.98,1.,1.075]
+        ink=relic(x,h,z)*(.96+.035*rng.random(len(x)))
+        albedo*=1.-ink[:,None]*[.495,.405,.285]
+        # Old scar tissue reflects as an irregular, thin thread with a
+        # brown edge, interrupted at the brow. Keep pigment off the lashes.
+        distance=wound(x,y)+rng.normal(0,.159,len(x))
+        scale=ease(-31,-8,y)*ease(42,21,y)*ease(-81,-110,z)
+        width=.96+.169*np.sin(1.43*y)+.12*np.sin(.67*y+1.2)
+        rim=scale*ease(2.06,.41,abs(distance)/width)
+        albedo*=1.-rim[:,None]*[.15,.25,.195]
+        core=scale*ease(.91,.16,abs(distance-.22)/width)
+        raised=.78+.28*np.sin(y*1.64-.61)+rng.normal(0,.126,len(x))
+        albedo+=core[:,None]*raised[:,None]*[66,67,64]
     image[uv]=albedo

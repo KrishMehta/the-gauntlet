@@ -76,6 +76,24 @@ export function rendererFor(canvas:HTMLCanvasElement,q:number,preserve=false){
  renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.enabled=true
  return renderer
 }
+// The opening in the cloud shifts from side to side in the supplied
+// portraits. Per sitter, set the direction and strength of direct sunlight,
+// the light from the opposite sky, and the diffuse light in the valley.
+// These are actual scene lights, fixed in place as the rider turns.
+const portraitLight=[
+ // Sun x,y,z, power,    sky x, y, power, bounce
+  [ .46,.21,-.91,5.65,   -.29,.38,.85,1.67], // Violet
+  [-.63,.31,-.83,6.19,    .33,.47,.74,1.56], // Rhiannon
+  [-.74,.14,-.67,6.21,    .31,.45,.70,1.48], // Ridoc
+  [ .57,.20,-.88,5.25,   -.34,.58,.68,1.49], // Sawyer
+  [ .49,.27,-.90,4.89,   -.25,.52,.62,1.58], // Jack
+  [ .48,.31,-.91,5.96,   -.41,.46,.84,1.60], // Dain
+  [-.70,.09,-.73,6.75,    .18,.34,.742,1.68], // Imogen
+  [-.52,.43,-.87,5.44,    .24,.45,.719,1.56], // Bodhi
+  [-.638,.16,-.764,6.21, .207,.54,.778,1.38], // Xaden
+  [-.76,.19,-.68,6.52,    .23,.48,.674,1.55], // Garrick
+  [-.78,.09,-.66,6.47,    .32,.51,.75,1.48], // Liam
+] as const
 export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:number)=>void=()=>{}){
  const scene=new T.Scene()
  scene.background=new T.Color(0xacc0c6)
@@ -137,20 +155,25 @@ export async function createStage(renderer:T.WebGLRenderer,q:number,progress:(n:
    const lighting=summit?-2:index
    if(sitting===lighting)return
    sitting=lighting
-   const active=index>=0
-   if(active){
-     const side=[1,-1,-1,1,1,1,-1,-1,-1,-1,-1][index]
-     key.set(.53*side,.39,-.85).normalize().applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
-     rim.position.set(-side*.45,.50,1).applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
+   const lights=portraitLight[index]
+   if(lights){
+     const [sx,sy,sz,s,fx,fy,f,ambient]=lights
+     key.set(sx,sy,sz).normalize().applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
+     rim.position.set(fx,fy,1).applyAxisAngle(T.Object3D.DEFAULT_UP,-.39)
+     sun.intensity=s
+     sun.color.setHex(0xffcf91)
+     rim.intensity=f
+     rim.color.setHex(0xfff6ed)
+     hemi.intensity=ambient
    }else{
      key.copy(lightVector)
      rim.position.set(-.7,.5,1)
+     sun.intensity=summit?4.76:3.26
+     sun.color.setHex(0xffdfae)
+     rim.color.setHex(0xc4daf9)
+     rim.intensity=.68
+     hemi.intensity=1.5
    }
-   sun.intensity=active?5.75:summit?4.76:3.26
-   sun.color.setHex(active?0xffcf91:0xffdfae)
-   rim.color.setHex(active?0xfffce9:0xc4daf9)
-   rim.intensity=active?.904:.68
-   hemi.intensity=active?1.29:1.5
    if(summit){
      // Cool skylight on the shadowed flank. A warmer bounce from the
      // field reveals the individual scales as the head lowers.

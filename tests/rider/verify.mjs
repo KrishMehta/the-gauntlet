@@ -1,3 +1,4 @@
+import {inspectViewer} from './inspection.mjs'
 import {createServer} from 'vite'
 import {chromium} from 'playwright'
 import {fileURLToPath} from 'node:url'
@@ -109,7 +110,7 @@ try{
  await server.listen()
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
-   const page=await browser.newPage({viewport:{width:640,height:790}})
+   const page=await browser.newPage({viewport:{width:640,height:790},hasTouch:true})
    const issues=[]
    page.on('pageerror',e=>issues.push(e.stack))
    page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')issues.push(m.text())})
@@ -117,6 +118,7 @@ try{
    const host=server.resolvedUrls.local[0].replace(/\/$/,'')
    await page.goto(host+'/tools/rider/studio.html')
    await page.waitForFunction(()=>typeof window.render==='function',null,{timeout:18000})
+   await inspectViewer(page)
    const results=await page.evaluate(async ()=>{
     const {measure}=await import('./metrics.ts')
     const {floorTests,rollovers}=await import('./floors.ts')
@@ -230,7 +232,6 @@ try{
        headY:range(idle.map(s=>s.head[1])),headZ:range(idle.map(s=>s.head[2])),
        valid:idle.every(s=>s.valid)
       }
-      if(index!==0&&index!==2)continue
       const cases={}
       out['actions-'+index]=cases
       const pose=(state,l,r,extra={})=>({state,leftHand:vector(l),rightHand:vector(r),...extra})
@@ -354,8 +355,8 @@ try{
      assert.ok(swap.reducedCost<=swap.originalCost*.25,'reduce equipment geometry by at least 75% for '+index)
      checkModel('low-'+index,results['low-'+index],true)
      checkIdle('idle-'+index,results['idle-'+index])
+     checkMotion('actions-'+index,results['actions-'+index])
    }
-   for(const index of [0,2])checkMotion('actions-'+index,results['actions-'+index])
    assert.ok(results.memory.geometries<=48 && results.memory.textures<=28,'only visible face resources should remain resident')
    assert.ok(results.memory.namedTextures<=48,'shared clothing, skin and hair maps')
    assert.deepEqual(results.revisit,results.memory,'returning to the same rider releases unused GPU resources')

@@ -7,10 +7,14 @@ export interface RestingArm {
   elbow:V3
   fingers:V3
   palm:V3
+  thumb?:V3
   curl:number
 }
 export interface Posture {
   turn:number
+  /** Vertical neck compression (metres) and left/right clavicle lift (radians). */
+  drawIn?:number
+  shoulders?:[number,number]
   left?:RestingArm
   right?:RestingArm
   curl?:number
@@ -26,14 +30,30 @@ function onStrap(side:number):RestingArm{
   return {wrist:[.096*side,1.184,-.220],elbow:[.91*side,-1.5,-.04],
     fingers:[-.7*side,.67,.105],palm:[-.05*side,-.17,.89],curl:.43}
 }
-function folded(reach:number,z:number,towards:number):Pick<Posture,'left'|'right'> {
-  return {
-    left:{wrist:[reach,1.214,z-.006],elbow:[-.95,-1.6,-.53],
-      fingers:[.87,.13,towards],palm:[-.38,-.32,.89],curl:.21},
-    right:{wrist:[-.092,1.063,-.208],elbow:[.85,-1.6,-.52],
-      fingers:[-.81,.22,.52],palm:[.36,.19,.82],curl:.32},
-  }
-}
+// Each folded pose holds different volumes between the elbows. Set the
+// elbow pole separately from the grip so the wrists rest against the
+// opposite biceps without squeezing the bracer or flattening the hands.
+const bracers = {
+  left:{wrist:[.102,1.181,-.185],elbow:[.05,-.229,-.193],
+    fingers:[.89,.09,.44],palm:[-.48,-.44,.76],curl:.37},
+  right:{wrist:[-.055,1.104,-.167],elbow:[-.039,-.282,-.125],
+    fingers:[-.78,.49,.13],palm:[.29,.51,.85],curl:.42},
+} satisfies Pick<Posture,'left'|'right'>
+
+const crossed = {
+  left:{wrist:[.107,1.182,-.178],elbow:[.011,-.235,-.195],
+    fingers:[.86,.12,.45],palm:[-.53,-.43,.82],curl:.33},
+  right:{wrist:[-.084,1.116,-.189],elbow:[-.014,-.266,-.143],
+    fingers:[-.79,.32,.35],palm:[.28,.31,.84],curl:.31},
+} satisfies Pick<Posture,'left'|'right'>
+
+const tucked = {
+  left:{wrist:[.090,1.190,-.147],elbow:[.046,-.245,-.217],
+    fingers:[.92,.233,.586],palm:[-.435,-.48,.773],thumb:[.23,.36,.18],curl:.37},
+  right:{wrist:[-.086,1.105,-.17],elbow:[-.039,-.282,-.125],
+    fingers:[-.76,.43,.21],palm:[.29,.51,.85],curl:.51},
+} satisfies Pick<Posture,'left'|'right'>
+
 const parade={
   left:{wrist:[-.046,1.06,.216],elbow:[-.43,-1.48,.19],
     fingers:[.96,-.11,-.09],palm:[-.28,.06,-.98],curl:.18},
@@ -55,15 +75,15 @@ const hip: RestingArm = {
 }
 
 export const postures:Posture[]=[
-  {turn:.982,squint:.050},                              // Violet
-  {turn:.93,squint:.139,left:atBelt(-1),smile:1},       // Rhiannon
-  {turn:.708,squint:.082,right:hip,smile:.91},          // Ridoc
-  {turn:-.71,squint:.079,...folded(.104,-.244,.34)},    // Sawyer
-  {turn:-.205,squint:.058,curl:.69},                    // Jack
-  {turn:1.116,squint:.041,...parade},                   // Dain
-  {turn:-.56,squint:.066,...folded(.114,-.234,.36)},    // Imogen
-  {turn:-.57,squint:.036,left:onStrap(-1)},             // Bodhi
-  {turn:-.65,squint:.105,...folded(.11,-.253,.33)},     // Xaden
-  {turn:.825,squint:.076,right:relaxed,curl:.36},       // Garrick
-  {turn:.872,squint:.095,right:carving,smile:1},        // Liam
+  {turn:.939,squint:.053,shoulders:[.012,.064]},                              // Violet
+  {turn:.85,squint:.131,shoulders:[.021,.065],left:atBelt(-1),smile:1},       // Rhiannon
+  {turn:.645,squint:.065,shoulders:[.06,.112],right:hip,smile:.91},          // Ridoc
+  {turn:-.61,squint:.079,shoulders:[.083,.036],...bracers},                   // Sawyer
+  {turn:-.224,squint:.058,drawIn:.008,shoulders:[.077,.043],curl:.69},                    // Jack
+  {turn:1.067,squint:.041,shoulders:[.03,.105],...parade},                   // Dain
+  {turn:-.48,squint:.083,shoulders:[.095,.065],...crossed},                   // Imogen
+  {turn:-.618,squint:.057,shoulders:[.07,.065],left:onStrap(-1)},             // Bodhi
+  {turn:-.402,squint:.091,drawIn:.010,shoulders:[.113,.024],...tucked},                    // Xaden
+  {turn:.788,squint:.09,drawIn:.009,shoulders:[.07,.116],right:relaxed,curl:.36},       // Garrick
+  {turn:.874,squint:.095,shoulders:[.021,.059],right:carving,smile:1},        // Liam
 ]

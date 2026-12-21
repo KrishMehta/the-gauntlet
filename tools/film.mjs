@@ -10,13 +10,14 @@ import {execFileSync} from 'node:child_process'
 import {join,resolve} from 'node:path'
 
 const [name,edit='full',out='showcase']=process.argv.slice(2)
-assert.ok(name&&['full','short','share','riders','dragons'].includes(edit))
+assert.ok(name&&['full','short','share','riders','dragons','focus'].includes(edit))
 const short=edit!=='full',share=edit==='share'
-const riders=edit==='riders',dragons=edit==='dragons'
+const riders=edit==='riders',dragons=edit==='dragons',focus=edit==='focus'
 const base=resolve('.work/timing',name)
 const {frames,stamps,start,capture,screen,mode,cast}=JSON.parse(readFileSync(base+'.json'))
 assert.equal(screen,'results')
 assert.equal(mode,'presentation')
+if(focus)assert.ok(cast?.focus,'Capture with FILM_RIDERS=1 FILM_XADEN=1')
 if(riders)assert.ok(cast?.bonus,'Record a run with FILM_RIDERS=1 first')
 assert.ok(stamps.length>900&&Math.abs(capture.driftMs)<350)
 const fps=60
@@ -55,7 +56,11 @@ function pairings(){
   }
   return list
 }
-const clips=dragons?pairings():riders?[
+const clips=dragons?pairings():focus?[
+  [clock(cast.focus)+.26,title+.23],[inGame+.69,inGame+4.6],
+  [orb+1.01,orb+4.34],[bar+.62,bar+3.97],[ramp+2.9,cinema+.33],
+  [cinema+2.10,cinema+10.28]
+]:riders?[
   [.12,clock(cast.lockEnd)], [inGame+2.63,inGame+4.75], [orb+1.62,orb+4.77],
   [ramp+2.39,cinema+.46], [cinema+5.82,duration-.11]
 ]:short?[
@@ -95,7 +100,7 @@ if(dragons){
   master='reel'
 }
 filters.push('['+master+']afade=in:d=0.19,afade=out:st='+sec(total/fps-(dragons?1.76:.61))+':d='+(dragons?1.75:.6)+'[mix]')
-const target=resolve(out,dragons?'dragons.mp4':riders?'riders.mp4':share?'the-gauntlet-share.mp4':short?'the-gauntlet.mp4':'presentation-day.mp4')
+const target=resolve(out,focus?'xaden.mp4':dragons?'dragons.mp4':riders?'riders.mp4':share?'the-gauntlet-share.mp4':short?'the-gauntlet.mp4':'presentation-day.mp4')
 mkdirSync(resolve(out),{recursive:true})
 console.log('Compositor frames',stamps.length,'Output',total,'duration',sec(total/fps),'repeated',duplicates)
 console.log('In order',clips.map(pair=>pair.map(x=>+x.toFixed(3))))
@@ -105,7 +110,7 @@ execFileSync('ffmpeg',['-v','error','-nostdin','-y','-framerate',String(fps),'-i
   '-c:v','libx264','-preset',process.env.PRESET||'medium','-crf',process.env.CRF||(share?'22':short?'20':'18'),'-threads',process.env.THREADS||'8',
   '-vf','scale='+(share?'1280:720:flags=lanczos':'iw:ih')+':in_color_matrix=bt601:out_color_matrix=bt709:in_range=full:out_range=tv,format=yuv420p',
   '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-movflags','+faststart',
-  '-c:a','aac','-b:a','192k','-shortest','-metadata','title=The Gauntlet | '+(dragons?'Twelve dragons':riders?'The eleven riders':short?'The five ascents':'Presentation Day'),
+  '-c:a','aac','-b:a','192k','-shortest','-metadata','title=The Gauntlet | '+(focus?cast.rider:dragons?'Twelve dragons':riders?'The eleven riders':short?'The five ascents':'Presentation Day'),
   '-metadata','comment=Gameplay captured in the browser. Alpine terrain adapted from swissALTI3D, ©swisstopo. Full credits in game.',
   target],{stdio:'inherit'})
 console.log(target)

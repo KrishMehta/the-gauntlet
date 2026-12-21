@@ -131,15 +131,20 @@ export class Lens {
     const camera=this.camera,aspect=camera.aspect
     const tall=aspect<=1
     const [,,,x,y,z]=portraitFrames[index]
-    const dist=T.MathUtils.lerp(3.95,-z,zoom)
-    const wide=tall?4.01:2.27, close=tall?.86:.5035
+    // Preserve the calibrated perspective as the player switches from
+    // the upper body to a closer look at the face. Pull the camera back
+    // only for the whole figure, to keep the legs in proportion.
+    const seated=T.MathUtils.smoothstep(zoom,0,.76)
+    const dist=T.MathUtils.lerp(3.95,-z,seated)
+    const wide=tall?4.01:2.27, close=tall?.868:.530
     const height=wide*Math.pow(close/wide,zoom)*Math.max(1,(tall?.46:1.21)/aspect)
     const shiftX=tall?.5:Math.min(.758,.72+.022*zoom)
-    const shiftY=tall?.075+.149*zoom:.126+.265*zoom
+    const lift=zoom<.75?0:T.MathUtils.smoothstep(zoom,.75,1)
+    const shiftY=tall?.075+.123*zoom+.032*lift:.126+.234*zoom+.045*lift
     // Move the lens parallel to the subject. Aiming a wide lens diagonally
     // past the face would elongate the features at the side of the frame.
     camera.rotation.set(0,-.39,0,'YXZ')
-    const dx=x*zoom,dy=T.MathUtils.lerp(.455,y,zoom)
+    const dx=x*seated,dy=T.MathUtils.lerp(.455,y,seated)
     target.set(dx,dy,-dist).applyQuaternion(camera.quaternion)
     head.getWorldPosition(camera.position).sub(target)
     camera.fov=2*Math.atan(.5*height/dist)*180/Math.PI

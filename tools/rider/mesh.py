@@ -60,9 +60,20 @@ def tint(value):
     if isinstance(value,str):return pigment(value)
     return V(value,dtype=float)
 
+def patch(slot):
+    """Local coordinates of a skin swatch on the matte island."""
+    y=(slot//2)*512//3
+    return slot%2*256,y,256,(slot//2+1)*512//3-y
+
+
 def tile(name,u,v):
     """Address an island of the leather, fabric and metalworking atlas."""
-    x,y,w,h=REGIONS[name]
+    ink=name.startswith('ink')
+    x,y,w,h=REGIONS['matte' if ink else name]
+    if ink or name=='matte':
+        dx,dy,w,h=patch(int(name[3:])-5 if ink else 0)
+        x+=dx
+        y+=dy
     pad=3.
     return np.stack([(x+pad+(w-2*pad)*u)/2048.,(y+pad+(h-2*pad)*v)/2048.],axis=-1)
 

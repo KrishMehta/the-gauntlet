@@ -158,6 +158,9 @@ def atlas():
             lighten(-edge*.13)
         from leather import finish
         albedo,relief,rough,metal=finish(key,x,y,albedo,relief,rough,metal,noise)
+        if key=='matte':
+            import marks
+            marks.finish(albedo,relief,rough)
         dy,dx=np.gradient(relief)
         normal=np.stack([-dx,dy,np.ones_like(x)],axis=-1)
         normal/=np.linalg.norm(normal,axis=-1,keepdims=True)
@@ -201,26 +204,27 @@ def irises():
     wave=noise(rng,r.shape,1.35)
     arc=theta+.036*wave
     fibres=.162*np.sin(137*arc+2*r)+.167*np.sin(46*theta-2*r+wave)+.085*np.sin(17*arc+7*r)
-    ring=.86+.17*np.sin(r*14+wave*.84)+fibres+.11*wave
+    ring=.87+.12*np.sin(r*14+wave*.84)+fibres*.85+.077*wave
     shade=.78-.14*np.minimum(1.,yy/.128)**2
     sclera=np.array([.824,.793,.746])*(.93+.09*shade+.026*wave)[...,None]
     # Each pair has a distinctive outer iris and an inner ring of pigment.
     colours=[
-        ('707556','936636'), ('4b3023','67442a'), ('542e1e','7f4b2c'),
-        ('72643e','987437'), ('7a94a5','5f7278'), ('543b27','815435'),
-        ('708057','8e7944'), ('744124','985728'), ('41281f','6f4325'),
-        ('6d744c','936531'), ('708ca2','566c7b')
+        ('827953','9b753c'), ('54351d','754022'), ('5b3522','894f2c'),
+        ('815d30','9f732e'), ('788995','526a79'), ('5e3a22','8a5532'),
+        ('7c8b58','8f7946'), ('7e4a22','ad6728'), ('563427','7f482a'),
+        ('816435','a87d38'), ('64819b','52697a')
     ]
     for i,(outer,centre) in enumerate(colours):
         color=np.array(list(bytes.fromhex(outer)))/255.
         inner_color=np.array(list(bytes.fromhex(centre)))/255.
         inner=ease(.649,.402,r+.031*wave+.025*np.sin(31.*theta))[...,None]
         base=((1.-inner)*color+inner*inner_color)*ring[...,None]
-        edge=ease(.994,.852,r)[...,None]
-        iris=.048*(1.-edge)+base*edge
-        pupil=ease(.37,.414,r+.005*wave)[...,None]
-        iris=np.array([.038,.030,.033])*(1.-pupil)+iris*pupil
-        blend=ease(.948,1.028,r)[...,None]
+        edge=ease(.992,.797,r)[...,None]
+        iris=.087*(1.-edge)+base*edge
+        pupil_radius=[.338,.391,.379,.367,.342,.372,.341,.388,.406,.348,.354][i]
+        pupil=ease(pupil_radius-.046,pupil_radius+.076,r+.012*wave)[...,None]
+        iris=np.array([.052,.039,.042])*(1.-pupil)+iris*pupil
+        blend=ease(.909,1.085,r)[...,None]
         image=(1.-blend)*iris+blend*sclera
         pack(Image.fromarray(field(image)),f'eyes-{i}',93)
 

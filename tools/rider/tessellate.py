@@ -1,6 +1,6 @@
 """Adaptive, conforming refinement of the facial skin in the workshop."""
 import numpy as np
-from mesh import unit, mag
+from mesh import unit, mag, ease
 
 
 def divide(tri,mid,p):
@@ -30,7 +30,7 @@ def divide(tri,mid,p):
     return np.vstack(out)
 
 
-def refine(origin,p,tri,uv,normal,color,morphs,deep,vi):
+def refine(origin,p,tri,uv,normal,color,morphs,deep,vi,index_of_rider):
     # Apply the same decision on either side of every UV seam. Retain
     # original resolution for the back of the skull, ears and oral cavity.
     edges=np.stack([tri,np.roll(tri,-1,axis=1)],axis=2).reshape(-1,2)
@@ -64,8 +64,59 @@ def refine(origin,p,tri,uv,normal,color,morphs,deep,vi):
     def extend(value):
         return np.vstack([value,.5*(value[a]+value[b])])
     targets={key:extend(motion) for key,motion in morphs.items()}
-    flutter(points,faces,targets['Blink'],encoded=True)
-    return points,faces,extend(uv),unit(extend(normal)),extend(color),targets
+    result=(points,faces,extend(uv),unit(extend(normal)),extend(color),targets)
+    if index_of_rider in (2,4,5,8):
+        result=furrows(index_of_rider,origin,*result)
+    flutter(result[0],result[1],result[5]['Blink'],encoded=True)
+    return result
+
+def furrows(index,origin,p,tri,uv,normal,color,morphs):
+    """Fine creases between the eyebrows in the more intense expressions.
+
+    The original mesh is spaced at up to 8 mm here. Refine this small
+    region as the glabella gathers and the forehead forms fine ridges.
+    """
+    edges=np.stack([tri,np.roll(tri,-1,axis=1)],axis=2).reshape(-1,2)
+    edges,remap=np.unique(np.sort(edges,axis=1),axis=0,return_inverse=True)
+    a,b=edges.T
+    x,y,z=(((p[a]+p[b])*.5-origin)*1000.).T
+    width=43. if index in (2,5) else 19.
+    centre=(abs(x)<18.)&(y>1.7)
+    rows=(abs(x)<width)&(y>11.6)
+    active=(centre|rows)&(y<36.)&(z<-113.)&(mag(p[a]-p[b])>.00184)
+    mids=np.full(len(edges),-1)
+    mids[active]=len(p)+np.arange(active.sum())
+    def subdivide(attr):
+        return np.vstack((attr,(attr[a[active]]+attr[b[active]])*.5))
+    p=subdivide(p)
+    normal=unit(subdivide(normal))
+    color=subdivide(color)
+    tri=divide(tri,mids[remap.reshape(-1,3)],p)
+    x,y,z=((p-origin)*1000.).T
+    amount,lines={2:(.28,.81),4:(.66,.09),5:(.58,.47),8:(.89,.08)}[index]
+    def relief(x,y):
+        # Corrugator creases diverge as they ascend the frontal bone.
+        a=np.abs(x-.35)
+        path=4.42+.24*(y-6.)+.008*(y-6.)**2+.14*np.tanh(x)
+        d=a-path
+        mask=np.exp(-((y-10.2)/9.35)**2)*ease(-1.,3.2,y)
+        h=amount*mask*(.93*np.exp(-(d/1.31)**2)-.58*np.exp(-((d-2.6)/2.41)**2))
+        # On the riders raising one brow, carry the upward pull across
+        # the forehead. The creases taper and break toward the temples.
+        for row in (0,1):
+            q=y-19.8-8.1*row+.15*x-.0017*x*x+.72*np.sin(x*.24+row)
+            q+=.007*np.maximum(a-15.,0.)**2
+            arc=np.exp(-((x+4.)/26.3)**4)
+            h+=lines*arc*(.45*np.exp(-(q/1.21)**2)-.28*np.exp(-((q-1.94)/2.33)**2))
+        return h*ease(-113.,-129.,z)*ease(37.,32.,y)
+    # Displace the actual surface, transforming its normals by the same
+    # field so the folds receive the moving light from either side.
+    delta=relief(x,y)
+    p[:,2]+=.001*delta
+    normal[:,0]-=normal[:,2]*(relief(x+.25,y)-relief(x-.25,y))*2.
+    normal[:,1]-=normal[:,2]*(relief(x,y+.25)-relief(x,y-.25))*2.
+    color*=1.-.17*np.maximum(0.,delta[:,None])
+    return p,tri,subdivide(uv),unit(normal),color,{k:subdivide(v) for k,v in morphs.items()}
 
 def flutter(base,tri,blink,encoded=False):
     """Prevent the mobile lid from folding through itself near the canthi.

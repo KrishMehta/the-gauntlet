@@ -18,13 +18,13 @@ def finish(key,x,y,albedo,relief,rough,metal,noise):
     if key=='wool':
         # The fine, raised ribs of double knit bunch under the armholes.
         phase=field(18)
-        vertical=x*1.46+phase*1.6
+        vertical=x*1.72+phase*1.7
         stitches=np.sin(vertical)*np.sin(y*1.12+phase)
         ribs=np.cos(vertical*.5)
         fibre=gaussian_filter(field(),(3,.25))
-        grey=.775+.072*ribs+.047*fibre+.063*stitches+.033*field(4)+.035*field(17)
+        grey=.733+.047*ribs+.057*fibre+.071*stitches+.039*field(4)+.045*field(17)
         albedo=np.repeat(grey[...,None],3,axis=2)
-        relief=relief*.51+.085*ribs+.098*stitches+.085*fibre
+        relief=relief*.51+.055*ribs+.098*stitches+.105*fibre
         return albedo,relief,rough+.044,metal
     leather=key in ('hide','mail')
     # Rough, multi-scale pebble grain. The shallow valleys between the
@@ -36,23 +36,36 @@ def finish(key,x,y,albedo,relief,rough,metal,noise):
     cut=ease(.09,.50,pores-gaussian_filter(pores,1.3))
     scuff=ease(.66,2.9,soft*.54+field(2.2)*.55+grain*.57)
     if leather:
-        grey=.785+soft*.051+mottled*.036+grain*.051-.092*cut+.081*scuff
-        relief=.12*soft+.21*mottled+.15*grain-.27*cut+.06*field()
-        rough=.497+.034*mottled+.044*grain+.096*cut+.1*scuff
+        # Supple oiled leather has a second, wider pitch beneath its
+        # pebble grain. Irregular stress lines break up grazing highlights.
+        size=x.shape[1]/512
+        warp=field(8*size)
+        crease=field(13*size)+.22*field(4*size)
+        k=.18*np.cos(x/(21*size)+y/(7*size)+warp*1.8)
+        crease=np.exp(-((crease+k)*4.9)**2)
+        burnish=ease(.51,1.41,soft*.74+mottled*.32)
+        grey=.738+soft*.064+mottled*.053+grain*.058-.108*cut+.137*scuff
+        grey+=.039*burnish-.046*crease
+        relief=.31*soft+.27*mottled+.16*grain-.32*cut+.07*field()-.31*crease
+        rough=.506+.036*mottled+.047*grain+.104*cut+.1*scuff-.062*burnish
         metal=0*x
         if key=='mail':
             # This inset is reserved for the exposed shoulder and neck panels.
             # Uneven, sparse droplets flatten against the surface at the rim.
             humidity=.4*mottled+.6*soft
-            seeds=rng.random(x.shape)<.0021*ease(-1.1,.67,humidity)
-            dist,nearest=distance_transform_edt(~seeds,return_indices=True)
-            sizes=.83+3.6*rng.random(x.shape)**3
+            seeds=rng.random(x.shape)<.0029*ease(-1.1,.67,humidity)
+            dist,nearest=distance_transform_edt(~seeds,sampling=(.78,1.),return_indices=True)
+            sizes=1.08+4.23*rng.random(x.shape)**3
             r=sizes[tuple(nearest)]
             t=dist/r
             droplet=ease(1.03,.84,t)
-            relief+=.73*droplet*np.sqrt(np.maximum(1-t*t,0))*r
-            rough=rough-.034-droplet*.29
-            grey-=.107*droplet
+            relief+=.86*droplet*np.sqrt(np.maximum(1-t*t,0))*r
+            rough=rough-.022-droplet*.34
+            # Darker ring of wet grain and a narrow caustic beneath
+            # the drop survive partial mip filtering on the shoulder.
+            rim=ease(.51,1,t)*ease(1.33,1.,t)
+            focus=ease(.22,.93,(y-nearest[0])/r)
+            grey+=.057*droplet-.271*rim+.19*focus*droplet
             # Restrained wear at the stitched rims of each leather piece.
             edge=np.minimum.reduce([x,y,x.shape[1]-x,y.shape[0]-y])
             grey+=ease(15,2,edge)*(.047+.16*scuff)

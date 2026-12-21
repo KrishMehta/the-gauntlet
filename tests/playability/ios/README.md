@@ -1,6 +1,6 @@
 # Mobile Safari on the iOS Simulator
 
-The native XCTest script opens the public game, rotates Safari into landscape, checks all eleven riders and Liam’s locked tribute, previews, zooms and turns Imogen in 3D, selects her, taps Begin, toggles Sprint, drives the touch stick, pauses at Granite Pillars, opens Settings, retries and jumps. Xcode saves screenshots as test attachments. This is a user interface test for a disposable simulated iPhone. Use a fresh simulator to avoid touching an existing device's browsing data.
+The native XCTest script opens the public game, rotates Safari into landscape, checks all eleven riders and Liam’s locked tribute, cycles through all three 3D views of Xaden, returns to his portrait, previews and turns Imogen in 3D, selects her, taps Begin, toggles Sprint, drives the touch stick, pauses at Granite Pillars, opens Settings, retries and jumps. Xcode saves screenshots as test attachments. This is a user interface test for a disposable simulated iPhone. Use a fresh simulator to avoid touching an existing device's browsing data.
 
 The release was checked with Xcode 27.3, XcodeGen 2.45.4 and an iPhone 17 Pro simulator running iOS 26.5. Use a configured Xcode installation with that runtime already available. On a Mac with a pending Xcode update, invoking `simctl` can run Apple's first-launch component setup.
 

@@ -70,7 +70,12 @@ function inspect(name, cut) {
     const joints = new Uint8Array(raw[attr.JOINTS_0])
     const weights = new Uint8Array(raw[attr.WEIGHTS_0])
     const normals = new Int8Array(raw[attr.NORMAL])
-    const indices = new Uint16Array(raw[prim.indices])
+    const index = doc.accessors[prim.indices]
+    assert.ok([5123,5125].includes(index.componentType),part+' index width')
+    if(name.endsWith('-low.glb'))assert.equal(index.componentType,5123,part+' reduced indices')
+    const IndexArray = index.componentType===5125 ? Uint32Array : Uint16Array
+    const indices = new IndexArray(raw[prim.indices])
+    assert.equal(indices.length,index.count,part+' declared index count')
     assert.ok(coords.every(Number.isFinite),part+' positions')
     assert.equal(count,doc.accessors[attr.POSITION].count,part)
     assert.equal(weights.length,count*4,part+' weights')

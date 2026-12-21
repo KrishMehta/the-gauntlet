@@ -8,7 +8,7 @@ A third-person climbing game set on the walls of an alpine academy. Follow the c
 
 Choose **Begin** for untimed practice. The first platform gives you time to look up the wall. The clock starts with your first movement. Open **How to Play** for controls and the course guide.
 
-Use **Change rider** on the title screen to choose one of ten riders. Swipe a portrait, tap a thumbnail or press left and right to browse. **View in 3D** (V) shows your rider in the game. Drag or press A and D to turn. Click, tap or press Z for a close-up from the angle of the portrait. The mouse wheel gives finer control over framing. On a controller, use the right stick. **Select rider** saves your choice.
+Use **Change rider** on the title screen to choose one of ten riders. Swipe a portrait, tap a thumbnail or press left and right to browse. **View in 3D** (V) opens a chest-up view of your rider. Drag or press A and D to turn. Click, tap or press Z to cycle through a close-up, the full figure and the original framing. Pinch or use the mouse wheel to adjust the distance. On a controller, use the right stick. **Select rider** saves your choice.
 
 Liam Mairi occupies the eleventh slot. Finish the full course from the start in any mode to unlock him. Existing full-course bests count, including records from before the roster update. Starting Practice at a later checkpoint doesn't qualify.
 

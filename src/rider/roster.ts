@@ -17,17 +17,24 @@ const count=(i:number)=>String(i+1).padStart(2,'0')+' / '+presets.length
 const portraitLabel='View portrait', modelLabel='View in 3D'
 const modelButton=()=>icon('turn')+'<span>'+modelLabel+'</span>'
 
+// Match the portrait on entry. A click brings the eyes closer, then
+// shows the full silhouette, then returns to the original framing.
+const framingZoom=.75
+
 export class Roster {
   model=false
   yaw=0
   private zoom=0
   private targetZoom=0
   get focus(){return this.model ? .18+.82*this.zoom : .63}
-  private pointer?:{id:number;x:number;y:number;start:number}
+  private pointer?:{id:number;x:number;y:number;start:number;lastX:number;lastY:number}
+  private pinch?:{other:number;otherX:number;otherY:number;span:number;start:number}
   private request=0
 
   zoomBy(d:number){this.targetZoom=Math.min(1,Math.max(0,this.targetZoom+d))}
-  toggleZoom(){this.targetZoom=this.targetZoom>.5?0:1}
+  toggleZoom(){
+    this.targetZoom=this.targetZoom>.9?0:this.targetZoom<.5?framingZoom:1
+  }
   frame(dt:number,horizontal:number,vertical:number,still:boolean){
     if(!this.model)return 0
     this.yaw+=horizontal*dt*3.15
@@ -45,7 +52,7 @@ export class Roster {
   markup(index:number,locked:boolean){
     this.model=false
     this.zoom=this.targetZoom=this.yaw=0
-    this.pointer=undefined
+    this.pointer=this.pinch=undefined
     const tiles=presets.map(({name},i)=>{
       const bonus=i===LIAM&&locked
       const [zoom,offset]=framing[i]
@@ -93,17 +100,38 @@ export class Roster {
       this.zoomBy(-e.deltaY*(e.deltaMode? .09 : .0035))
     }
     surface.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0)return
-      this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,start:this.yaw}
+      if(e.button!==0)return
+      if(!e.isPrimary){
+        const p=this.pointer
+        if(!p||!this.model||this.pinch||e.pointerType!=='touch')return
+        surface.setPointerCapture(e.pointerId)
+        this.pinch={other:e.pointerId,otherX:e.clientX,otherY:e.clientY,
+          span:Math.max(8,Math.hypot(e.clientX-p.lastX,e.clientY-p.lastY)),start:this.targetZoom}
+        return
+      }
+      this.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,start:this.yaw}
       surface.setPointerCapture(e.pointerId)
     }
     surface.onpointermove=e=>{
       const p=this.pointer
-      if(!this.model||p?.id!==e.pointerId)return
+      if(!this.model||!p)return
+      const pair=this.pinch
+      if(e.pointerId===p.id){p.lastX=e.clientX;p.lastY=e.clientY}
+      else if(pair && e.pointerId===pair.other){pair.otherX=e.clientX;pair.otherY=e.clientY}
+      else return
+      if(pair){
+        const span=Math.max(8,Math.hypot(pair.otherX-p.lastX,pair.otherY-p.lastY))
+        this.zoomBy(pair.start+Math.log(span/pair.span)/1.52-this.targetZoom)
+        return
+      }
       this.yaw=p.start+(e.clientX-p.x)*Math.PI*2/surface.offsetWidth
     }
     surface.onpointerup=e=>{
       const p=this.pointer
+      if(this.pinch){
+        if(e.pointerId===this.pinch.other||e.pointerId===p?.id)this.pinch=this.pointer=undefined
+        return
+      }
       if(p?.id!==e.pointerId)return
       this.pointer=undefined
       if(this.model&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<6){
@@ -112,7 +140,9 @@ export class Roster {
       }
       if(!this.model&&Math.abs(e.clientX-p.x)>38)step(e.clientX<p.x?'next':'prev')
     }
-    surface.onpointercancel=()=>{this.pointer=undefined}
+    surface.onlostpointercapture=surface.onpointercancel=e=>{
+      if(e.pointerId===this.pointer?.id||e.pointerId===this.pinch?.other)this.pointer=this.pinch=undefined
+    }
   }
 
   private fallback(img:HTMLImageElement,index:number,surface:HTMLElement,request:number){
@@ -133,7 +163,7 @@ export class Roster {
     const portrait=document.getElementById('portrait')!
     surface.dataset.index=String(index)
     this.yaw=0
-    this.pointer=undefined
+    this.pointer=this.pinch=undefined
     root.classList.remove('ready')
     const request=++this.request
     const incoming=new Image()
@@ -170,7 +200,9 @@ export class Roster {
     const b=root.querySelector<HTMLButtonElement>('[data-act=model]')!
     if(b.hidden)return
     this.model=!this.model
-    this.zoom=this.targetZoom=this.yaw=0
+    this.yaw=0
+    this.pointer=this.pinch=undefined
+    this.zoom=this.targetZoom=framingZoom
     root.classList.toggle('model',this.model)
     b.innerHTML=this.model?icon('person')+'<span>'+portraitLabel+'</span>':modelButton()
   }

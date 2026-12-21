@@ -73,6 +73,12 @@ class Portrait:
         crease=np.exp(-((y-v[491,1])/7.62)**2-(a/18.2)**2)*face
         v[:,2]-=furrow*crease
         v[:,2]-=.74*face*np.exp(-((a-18.)/13.)**2-((h+13.)/11.)**2)
+        # Round the lower lip into this fold. At its centre, the source
+        # topology turns almost at a right angle within one short edge.
+        lower_edge=np.exp(-((y-v[492,1])/3.17)**2-(a/11.7)**2)*face
+        projection=[1.27,.63,.62,.76,.89,.77,.71,.98,.54,1.14,.72][i]
+        v[:,2]+=projection*lower_edge
+        v[:,1]+=.59*lower_edge
         # Malar fat, nasolabial furrow and dimples. A lifted cheek shortens
         # the lower eyelid and deepens the crease on the same side.
         sides=[(.06,.1),(.98,1.),(.41,1.),(.31,.77),(.13,.72),(.32,.21),
@@ -95,6 +101,27 @@ class Portrait:
         if i==4:
             crease=face*np.exp(-((a-corner+3.6)/12.)**2-(h/11.)**2)
             v[:,1]-=crease*np.where(x>0,.55,1.56)
+        # Follow the outside corner across the cheek as it curls. The
+        # relaxed mouth is a little narrower than the default smile.
+        narrowing=[1.31,-.31,.0,.83,1.97,1.32,1.35,1.08,.0,1.08,.0][i]
+        turning=[-.27,.14,.35,1.45,.82,1.04,.51,1.36,.0,.13,.23][i]
+        lower_pad=[.58,.88,.14,.29,1.08,.16,.81,1.55,.0,.88,.28][i]
+        curl=face*np.exp(-((a-corner+2.4)/11.6)**2-((h-1.)/12.5)**2)
+        v[:,0]-=side*narrowing*curl
+        v[:,1]+=lower_pad*body*ease(-1.,-9.,lower)-turning*curl
+        if i==1:
+            # High cheek pads raise both ends of Rhiannon's smile.
+            v[:,1]+=.54*joy*smile*face
+            v[:,2]-=.67*joy*cheek*face
+            v[:,1]+=1.47*joy*body
+        if i==2:
+            # The right side of Ridoc's grin opens less than the left.
+            v[:,1]-=.90*joy*curl*ease(-4.,15.,x)
+        # Calibrate the chin height separately from the jaw hinge to keep
+        # the different expressions legible at gameplay distance.
+        length=[.35,-1.17,.0,1.44,2.06,.35,2.31,.95,.0,1.12,1.23][i]
+        chin=np.exp(-((y+106.)/18.)**2)*ease(-60.,-105.,z)*ease(57.,22.,a)
+        v[:,1]-=length*chin
         # Trace the visible hinge and chin against the reference profile.
         if i==0:
             jawline=np.exp(-((a-32.)/18.)**2-((y+85.)/23.)**2-((z+111.)/26.)**2)
@@ -106,8 +133,41 @@ class Portrait:
             v[:,0]+=2.85*np.exp(-((x-63.)/13.)**2-((y+59.)/29.)**2-((z+71.)/27.)**2)
             v[:,1]+=1.55*np.exp(-((x-42.)/16.)**2-((y+106.)/16.)**2-((z+94.)/32.)**2)
         if i==6:
-            v[:,0]-=2.53*np.exp(-((x+57.)/14.)**2-((y+75.)/24.)**2-((z+75.)/26.)**2)
-            v[:,1]+=2.35*np.exp(-((x+24.)/21.)**2-((y+111.)/16.)**2-((z+105.)/31.)**2)
+            v[:,0]-=4.21*np.exp(-((x+53.)/16.)**2-((y+76.)/26.)**2-((z+82.)/34.)**2)
+            v[:,1]+=.91*np.exp(-((x+24.)/21.)**2-((y+111.)/16.)**2-((z+105.)/31.)**2)
+        if i==7:
+            v[:,0]-=1.49*np.exp(-((x+51.)/22.)**2-((y+82.)/25.)**2-((z+79.)/33.)**2)
+            v[:,1]-=1.10*np.exp(-((x+44.)/24.)**2-((y+94.)/22.)**2-((z+89.)/33.)**2)
+        if i==8:
+            # Square angle of the ramus, long plane below the cheekbone and
+            # broad mental eminence. Keep the sternomastoid and ear roots
+            # independent of the corner of the jaw when he turns his head.
+            angle=np.exp(-((a-58.)/14.)**2-((y+86.)/21.)**2-((z+74.)/27.)**2)
+            masseter=np.exp(-((a-55.)/17.)**2-((y+59.)/23.)**2-((z+91.)/32.)**2)
+            inset=np.exp(-((a-47.)/13.)**2-((y+48.)/17.)**2-((z+111.)/19.)**2)
+            chin=np.exp(-((a-17.)/14.)**2-((y+105.)/19.)**2-((z+127.)/24.)**2)
+            base=np.exp(-((a-15.)/14.)**2-((y+115.)/8.)**2-((z+120.)/26.)**2)
+            curve=np.exp(-((a-30.)/15.)**2-((y+79.)/29.)**2-((z+119.)/32.)**2)
+            v[:,0]+=side*(2.14*angle+1.22*masseter+2.22*chin-.72*curve)
+            v[:,1]-=3.45*angle+1.16*base
+            v[:,2]+=1.25*inset-1.41*chin-.44*masseter
+            taper=np.exp(-((x-55.)/17.)**2-((y+84.)/17.)**2-((z+88.)/19.)**2)
+            v[:,0]-=2.02*taper
+            v[:,1]+=1.81*np.exp(-((x-27.)/14.)**2-((y+108.)/8.4)**2-((z+121.)/19.)**2)
+            # His top lip curls over the lower, but a narrow hard ridge
+            # at the vermilion border would read as a pout in profile.
+            lip=face*np.exp(-(a/21.)**4-((h-4.)/13.)**2)
+            outer=face*np.exp(-((a-22.)/10.)**2-((h+.6)/12.)**2)
+            border=face*np.exp(-(a/16.)**4-((h+9.)/5.6)**2)
+            v[:,2]+=lip*(2.35-1.41*jaw)+.77*outer
+            v[:,0]+=side*1.54*outer
+            v[:,1]+=1.32*bow*np.exp(-((a-7.4)/7.4)**2)-1.27*border
+            v[:,1]-=1.03*outer
+            v[:,1]+=.84*lip*np.exp(-((h+1.8)/5.2)**2-((x+6.5)/12.)**2)
+        # Blend the upper lip into the long columns of the philtrum. Avoid
+        # concentrating a specular highlight on the top edge of the lip.
+        ridge=np.exp(-((h-8.4)/3.6)**2-((a-6.7)/8.9)**2)*face
+        v[:,2]+=ridge*(.97 if i==8 else .46)
         # Round the lobule and alar cartilage while preserving the thin
         # rim of each nostril and the separation at the columella.
         nose=y-v[297,1]
@@ -122,6 +182,14 @@ class Portrait:
         v[:,2]+=radius*dome
         v[:,1]+=.77*dome
         v[:,0]+=.64*side*dome
+        if i==8:
+            # Wide, rounded tip with a flatter bridge and a tucked
+            # columella. Raise the nostril rim without pinching the wing.
+            bridge=np.exp(-((nose-7.)/11.)**2-(a/9.2)**2)*nasal
+            ala=np.exp(-((nose+5.)/6.1)**2-((a-14.1)/5.6)**2)*face
+            v[:,2]+=2.12*bridge+.03*dome+.73*wing
+            v[:,1]+=.22*ala-.68*dome
+            v[:,0]+=side*(.18*dome-.48*ala)
         # Form the soft return under the ala and hollow out the airway.
         # The lateral ridge is supported independently of the septum.
         flare=[.82,1.12,.91,1.13,1.03,.95,.90,.96,.96,1.08,.99][i]
@@ -133,12 +201,18 @@ class Portrait:
         orbit=y-np.where(x>0,v[44,1],v[6828,1])
         contour=orbit+4.1-.014*(a-32.)**2
         lid=np.exp(-((a-30.)/14.)**2)*face
-        v[:,2]+=lid*(.46+.29*lift)*(.68*np.exp(-((contour+2.4)/2.3)**2)
-                                     -1.3*np.exp(-(contour/2.4)**2))
+        v[:,2]+=lid*(.30+.28*lift)*(.60*np.exp(-((contour+2.4)/2.4)**2)
+                                     -1.18*np.exp(-(contour/2.55)**2))
         worry=[.17,.025,.12,.21,.97,.55,.22,.1,.89,.27,.21][i]
         brow=np.exp(-((y-15.)/10.7)**2)*face
         v[:,2]+=worry*brow*(.87*np.exp(-((a-3.9-.15*(y-13))/1.7)**2)
                              -1.23*np.exp(-((a-8.8)/4.2)**2))
+        if i==8:
+            # The paired corrugators sit just in front of the nasal root.
+            # Deepen the converging furrow where they gather the brow.
+            root=np.exp(-((y-7.8)/8.3)**2)*face
+            v[:,2]+=root*(.94*np.exp(-((a-4.6-.17*y)/2.1)**2)
+                         -1.37*np.exp(-((a-12.)/5.9)**2))
         # Round the columella into a saddle shape behind the nose tip.
         saddle=np.exp(-(x/5.8)**2-((nose+8.6)/4.6)**2)
         saddle*=ease(v[297,2]+23.,v[297,2]+11.,z)
@@ -147,8 +221,39 @@ class Portrait:
         nasal_skin=np.exp(-(a/19.)**4-(nose/11.)**4)*nasal
         nasal_skin[np.r_[LINING,RECESS]]=0.
         hinge=np.exp(-((a-52.)/24.)**2-((y+71.)/33.)**2-((z+88.)/25.)**2)
-        weight=np.clip(.42*nasal_skin+.21*hinge,0.,.46)
-        return relax(v,self.tri,weight)*.001+self.origin
+        weight=np.clip(.42*nasal_skin+.21*hinge+.18*ridge+.35*lower_edge,0.,.46)
+        v=relax(v,self.tri,weight)
+        # Model the leading edge of the ala as a round lobe. A shallow
+        # notch separates it from the central dome. The nostril rolls up
+        # into this lobe and curves back down on either side.
+        x,y,z=v.T.copy()
+        a=abs(x)
+        b=y-v[297,1]
+        tip_depth=v[297,2]
+        lower=ease(tip_depth+27.,tip_depth+12.,z)
+        nose=np.exp(-((b+5.)/8.7)**2)*lower
+        divide=np.exp(-((a-10.6)/2.8)**2)*nose
+        arch=np.exp(-((a-9.8)/4.1)**2-((b+5.)/4.)**2)*lower
+        ridge=np.exp(-((a-14.6)/3.9)**2-((b+6.1)/6.1)**2)
+        ridge*=ease(tip_depth+26.,tip_depth+17.,z)
+        septum=np.exp(-(a/5.6)**2-((b+4.6)/5.5)**2)*lower
+        v[:,1]+=1.04*arch-.24*ridge-.63*septum
+        v[:,2]+=.91*divide-.35*ridge
+        v[:,0]+=.42*lower*np.exp(-((b+6.)/6.3)**2)*np.tanh((a-9.5)/2.8)*np.tanh(x/5.3)
+        # Allow a little asymmetry to the nasal tip relative to the root.
+        # The wings follow, tapering into the fixed cheek beside each ala.
+        offset=[
+            (-.86,-.45,-.82),(.41,-1.13,.77),(.0,.0,.0),(-.34,1.13,.0),
+            (-.81,.0,.12),(-.81,.17,-.31),(.75,1.17,-.88),(.0,.0,.0),
+            (.0,.0,.0),(.0,.39,.0),(-.61,.39,-.55)
+        ][i]
+        lobule=np.exp(-(a/15.2)**4-((b+.41)/14.)**2)*lower
+        v+=np.array(offset)*lobule[:,None]
+        if i in (0,1,6):
+            pinch={0:.41,1:.0,6:1.34}[i]
+            v[:,0]-=np.sign(x)*pinch*ease(5.,14.,a)*np.exp(-(a/21.)**6-((b+3.)/8.)**2)*face
+            v[:,1]-=.54*arch
+        return v*.001+self.origin
 
     def apply(self):
         f=self.f
@@ -188,7 +293,22 @@ class Portrait:
                 target_y+=np.where(is_upper,-1.82-.68*side,.33)*arc
             if self.index==4:
                 # Jack peers a little upward, chin down under the heavy brow.
-                target_y+=np.where(is_upper,.74,-.36)*arc
+                target_y+=np.where(is_upper,-.28,.76)*arc
+            if self.index==8:
+                # The upper lid peaks above the iris, then turns down
+                # sharply over the outside third. The inside stays low.
+                rise=ease(.1,.5,width)
+                target_y+=np.where(is_upper,.86-1.63*rise,.64)*arc
+            # A hooded outer lid and slight hollow behind the tear meniscus
+            # break the otherwise straight line where the lower lid turns.
+            # Measurements are in projected portrait pixels, not world mm.
+            hood=[.27,.12,-.67,.41,1.24,-.22,.32,.52,1.22,.61,.19][self.index]
+            roundness=[1.13,.58,.46,.87,.39,.34,.56,.71,.79,1.29,.73][self.index]
+            hollow=np.exp(-((t-.47)/.248)**2)
+            target_y+=np.where(is_upper,hood+.84*tail-.44*hollow,
+                               roundness*(1.31*hollow-.54))*arc
+            move_up=[.12,1.48,.0,1.42,.51,1.01,.54,2.29,.0,.38,.18][self.index]
+            target_y-=move_up*(.35+.65*arc)
             diff=target_y-contour_y
             slope=(project(self.index,result[ids]+[0.,.001,0.])-contour)@down
             dy=np.clip(diff/slope,-2.66,2.17)
@@ -202,6 +322,18 @@ class Portrait:
             control=np.linalg.solve(influence(eye)+np.eye(len(ids))*.19,dy)
             change=influence(result[near])@control*.001
             result[near,1]+=change
+            # The upper lid lies against the cornea, tucking in beneath
+            # the brow. Shape the crease in relief on the moving skin.
+            pts=(result[near]-self.origin)*1000.
+            xx,yy,zz=pts.T
+            loop=(result[UPPER+6784*side]-self.origin)*1000.
+            lateral=np.abs(xx)
+            d=yy-np.interp(lateral,abs(loop[:,0]),loop[:,1])
+            shell=ease(-3.4,-1.4,np.interp(lateral,abs(loop[:,0]),loop[:,2])-zz)
+            bed=shell*ease(15.,25.,lateral)*ease(48.,40.,lateral)
+            fold=[.64,.53,.42,.56,.43,.47,.85,.63,.94,.45,.65][self.index]
+            fold*=np.exp(-((d-3.75)/1.43)**2)-.43*np.exp(-((d-1.62)/1.12)**2)
+            result[near,2]+=.001*bed*fold
             # Keep the blink endpoint over the anterior of the globe.
             mask=np.where((prior[:,0]<0)==side,1.,0.)[:,None]
             u,l=np.array([1,44])+6784*side
@@ -258,9 +390,21 @@ class Portrait:
             uv=project(self.index,cap(aim+np.r_[[[0.,0.]],np.eye(2)*.1],.69))
             aim+=np.linalg.solve((uv[1:]-uv[0]).T*10.,goal-uv[0])
         aim=center+np.clip(aim-center,[-6.9,-3.],[6.9,3.])
+        # At a three-quarter angle the tear duct and the temple hide
+        # different fractions of each globe. Align the visible pupil to
+        # the viewer in the portrait pose, retaining the relaxed forward
+        # gaze for traversal. Offsets are in mm on the curved eye cap.
+        right,left,height=[
+            (1.38,1.34,.94),(.88,.39,.47),(.67,.95,-.31),(.16,-1.04,.67),
+            (1.18,1.84,1.23),(.94,.97,.58),(-1.08,-1.46,.76),(-1.26,-1.68,1.1),
+            (1.85,.06,.27),(.99,.07,.64),(.70,.38,.44)
+        ][self.index]
+        aim+=[left if side else right,height]
+        if self.index==8 and not side:
+            aim[1]-=.26
         # The surface is most finely tessellated at the limbus.
-        radius=[6.25,6.21,6.13,6.15,6.16,6.08,6.24,6.19,6.11,6.15,6.06][self.index]
-        radial=np.array([1.2,2.6,3.85,4.98,radius,6.3,7.8,9.8,12.1,14.7,17.3,19.5])
+        radius=[6.45,6.32,6.22,6.4,6.49,6.31,6.52,6.39,6.53,6.59,6.32][self.index]
+        radial=np.array([1.2,2.6,3.85,5.1,radius,6.94,8.2,9.9,12.1,14.7,17.3,19.5])
         n=36
         a=np.arange(n)*2*np.pi/n
         direction=np.c_[np.cos(a),np.sin(a)]
@@ -268,7 +412,7 @@ class Portrait:
         r=np.linalg.norm(dr,axis=1)
         # Round the corneal front. Hold the periphery of the globe still
         # beneath the lids during both eye-tracking and micro-movements.
-        depth=.73*np.maximum(0.,1.-(r/6.3)**2)**1.35
+        depth=.73*np.maximum(0.,1.-(r/6.65)**2)**1.35
         def place(offset):
             xy=center+dr+offset*ease(19.5,6.1,r)[:,None]
             return cap(xy,depth)
@@ -289,14 +433,14 @@ class Portrait:
         tri=np.asarray(tri)
         # Optical normals follow the steeper cornea then ease onto the
         # sclera. The outermost region stays inside the orbit during gaze.
-        curvature=8.2+3.8*ease(4.9,6.35,r)
+        curvature=8.25+3.75*ease(.82*radius,1.09*radius,r)
         lateral=dr/curvature[:,None]
         lateral*=np.minimum(1.,.98/np.maximum(.01,np.linalg.norm(lateral,axis=1)))[:,None]
         n=np.c_[lateral,-np.sqrt(1.-(lateral*lateral).sum(1))]
         # Ambient shadow cast by the lash bed and the corners of the eye.
         # Evaluate it between the two main gaze poses so during an eye
         # movement it stays against the lid rather than crossing the pupil.
-        xy=((p+moves['Portrait']*.65-self.origin)*1000.)[:,:2]
+        xy=((p+moves['Portrait']*.83-self.origin)*1000.)[:,:2]
         x=xy[:,0]*(-1. if side else 1.)
         def rim(loop):
             v=(self.f.points[loop+6784*side]-self.origin)*1000.
@@ -306,9 +450,24 @@ class Portrait:
         u=rim(UPPER)
         l=rim(LOWER)
         h=np.clip((xy[:,1]-l)/np.maximum(u-l,1.5),0.,1.)
-        corner=1.-ease(1.4,8.4,u-l)
-        inner=ease(26.,18.,x)
-        top=ease(.34,1.,h)
-        shade=(1.-.43*top-.10*ease(.36,.0,h))*(1.-.33*corner)
+        corner=1.-ease(1.1,8.65,u-l)
+        inner=ease(27.,19.,x)
+        # The root of the upper lashes casts a soft shadow, most
+        # pronounced where the eye tapers into either corner.
+        top=ease(.17,.96,h)
+        shade=(1.-.54*top-.13*ease(.33,.0,h))*(1.-.48*corner)
+        # Fresher colour just inside the limbal ring. Leave the pupil
+        # and outer border dark, even under the brightest fill light.
+        iris=ease(.33,.56,r/radius)*ease(.98,.83,r/radius)
+        shade*=1.+iris*(.52 if self.index in (1,2,3,5,7,8,9) else .09)
         attenuation=shade[:,None]*tint(color)*(1.-inner[:,None]*[.02,.18,.14])
+        # Warm the sclera toward the canthi, where the lid adds colour
+        # and the eye reflects less open sky.
+        white=ease(.98,1.49,r/radius)
+        density=[-.08,-.14,-.14,.15,.31,.14,-.05,-.02,.0,.24,.17][self.index]
+        attenuation*=1.-white[:,None]*(np.array([.03,.15,.19])+density)
+        # Some portraits face across the brighter valley, so the upper
+        # lid shields one eye from a little more of the bounce light.
+        if self.index in (0,1,2,8):
+            attenuation*=1.16 if side else .964
         m.append(p,tri,uv,'Head',attenuation,n,moves,layer='Eyes')

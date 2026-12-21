@@ -94,9 +94,9 @@ raster(7,pw,ph,(i,a,b,c,A,B,C)=>{
 // Relative to the undertone already supplied by the vertex pigments.
 // Match hidden regions to the visible skin while preserving the CC0 details.
 const palette=[
-  [193,165,137], [123,77,46], [197,152,116], [190,145,114],
-  [174,138,115], [203,159,118], [215,162,129], [215,172,130],
-  [224,185,148], [176,138,109], [179,139,113],
+  [193,164,138], [123,81,50], [197,157,119], [193,151,116],
+  [173,139,113], [202,157,114], [222,172,129], [215,178,131],
+  [214,183,142], [180,142,109], [178,139,111],
 ][id]
 const reference=[224,177,152]
 if(id===1)reference.splice(0,3,108,62,43)
@@ -139,7 +139,9 @@ function pigment(k,dest,mirrored){
   visible*=smooth(1,-29,distance(oval,x,y,30))
   visible*=smooth(-6,28,y-boundary(x))
   if(id===0)visible*=smooth(499,548,x)
-  if(id===8&&at[4]<-30)visible*=.18+.82*smooth(18,44,Math.abs(at[5]-9))
+  // Keep the raised scar in the model's chart. Fade only along
+  // its path, preserving the expression either side of the brow.
+  if(id===8&&at[4]<-30)visible*=.075+.925*smooth(2.5,8,Math.abs(at[4]+53.1-.224*eyeHeight))
   if(visible<.001)return 0
   const eye=Math.min(distance(eyeR,x,y),distance(eyeL,x,y))
   const lips=distance(outer,x,y)
@@ -155,48 +157,89 @@ function pigment(k,dest,mirrored){
   const broad=mean(u,z,56), local=mean(u,z,16), small=mean(u,z,3)
   const r=sample(source,pw,x,y,0), g=sample(source,pw,x,y,1), b=sample(source,pw,x,y,2)
   const luma=.26*r+.56*g+.18*b
-  const stubble=(id===5?.80:id===8?.5:.18)*smooth(-33,-58,eyeHeight)*smooth(8,18,cheek)
+  const stubble=(id===5?.80:id===8?.57:.18)*smooth(-33,-58,eyeHeight)*smooth(8,18,cheek)
   const moustache=id===5?smooth(-27,-41,eyeHeight)*smooth(-51,-41,eyeHeight)*smooth(31,18,cheek):0
   const beard=Math.max(stubble,.81*moustache)
   const lowerLid=smooth(-1,-7,eyeHeight)*smooth(-24,-12,eyeHeight)*smooth(24,9,Math.abs(cheek-32))
   // Reject clipped highlights, cut-in locks and cold specular reflections.
   const hairline=Math.max(smooth(18,43,eyeHeight),smooth(44,61,cheek))
   visible*=1-hairline*(1-smooth(.23,.57,local/mid))*(1-beard)
-  visible*=smooth(2.05,1.32,luma/mid)*smooth(-26,-5,r-b)
+  visible*=smooth(1.85,1.18,(.66*local+.34*small)/mid)*smooth(-31,-2,r-b)
   // Decompose log contrast. Retain texture at full strength, reduce broad
   // directional light and let the 3D normals produce the large gradients.
-  const low=mix(.169,.54,Math.max(lip*.56,beard))
+  const low=mix(.19,.53,Math.max(lip*.56,beard))
   const thread=smooth(.75,.24,luma/mid)*smooth(1.,.46,luma/Math.max(1,small))
   visible*=1-.91*thread*hairline
-  const amplitude=mix(.732,.90,Math.max(beard,id===3?.41:0))
+  const amplitude=mix(.81,.938,Math.max(beard,id===3?.41:0))
   const value=Math.max(.19,1+(
-    ((luma-small)*1.02+(small-local)*.92+(local-broad)*.64)*amplitude+(broad-mid)*low
+    ((luma-small)*1.13+(small-local)*.94+(local-broad)*.61)*amplitude+(broad-mid)*low
   )/Math.max(.85*mid,mix(mid,broad,.61)))
   // The region immediately below the eye is slightly less reflective
   // than the cheek. Preserve the crescent without baking in a cast shadow.
   const socket=[.048,.025,.032,.097,.042,.099,.052,.046,.031,.064,.055][id]
-  const tone=clamp(value,.34,1.22)*(1-lowerLid*socket)*(1-.123*moustache)
+  const softLip=[.984,1.105,1.122,1.019,1.017,1.036,1.022,1.083,1.036,1.03,1.158][id]
+  const tone=clamp(value,.37,1.246)*(1-lowerLid*socket)*(1-.123*moustache)*mix(1,softLip,lip)
   const d=Math.max(40,luma)
-  const blush=clamp((r-g)/d-.35,-.2,.36)
+  const blush=clamp((r-g)/d-.35,-.2,.33)
   const ochre=clamp((g-b)/d-.14,-.23,.19)
-  const strength=.395+.29*lip
+  const strength=.389+.18*lip
   dest[0]=tone*palette[0]*(1+strength*(.58*blush+.12*ochre))
   dest[1]=tone*palette[1]*(1+strength*(-.58*blush+.35*ochre))
   dest[2]=tone*palette[2]*(1+strength*(-.38*blush-1.06*ochre))
   return visible
 }
 
+// Blend the complexion across the gap between registering the front
+// of the face and the concealed surfaces behind the ears. Measurements
+// below are in the model's coordinates, in millimetres from eye height.
+const grad=(x,r)=>Math.exp(-x*x/(r*r))
+// Local corrections measured against the same patches on a lit head.
+// Values are percentages, from brow to chin. These act on skin only,
+// independently of eye shading, facial hair, background and camera.
+const relief=[
+ // brow  nose tip  orbit  cheek temple upper lip  jaw chin
+  [ -6,  -9, 6,   -6,    -1,    -5,      -9,    -4,   5], // Violet
+  [ -6,   5, 5,   10,     6,     4,       6,    -4,  14], // Rhiannon
+  [ -4,  -7,16,   -3,     6,    -5,      -9,   -10,   3], // Ridoc
+  [-10, -13,10,  -10,     5,   -11,      -9,    -6,  -3], // Sawyer
+  [ -5, -17, 6,  -10,     2,    -5,     -13,   -12,   2], // Jack
+  [  2, -13, 9,  -12,    -3,    -7,     -10,    -5,   0], // Dain
+  [  7,  -6,19,   -6,    -1,   -10,      -9,   -13,  -4], // Imogen
+  [  8,  -3,14,   -8,     7,    -9,     -13,    -8,   0], // Bodhi
+  [ 10,  -3,15,    9,     0,   -12,     -16,   -12,   1], // Xaden
+  [  5,  -7, 3,   -2,     3,    -9,      -9,    -4,   5], // Garrick
+  [  3, -10,16,   -9,     6,    -7,      -8,    -7,   5], // Liam
+][id]
+function undertone() {
+  const x=Math.abs(at[4]), y=at[5], z=at[6]
+  const front=smooth(-75,-112,z)
+  const temple=smooth(38,69,x)*smooth(-75,-23,y)*smooth(-52,-101,z)
+  const jaw=grad(x-57,16)*grad(y+61,24)*smooth(-29,-86,z)
+  const lower=smooth(-53,-84,y)*smooth(-133,-99,y)*smooth(-36,-93,z)
+  const growth=[.05,0,.04,.103,.114,.095,.014,.041,.036,.099,.05][id]
+  const brow=grad(x-18,37)*grad(y-24,24)
+  const bridge=grad(x,11)*grad(y+7,17)
+  const tip=grad(x,9)*grad(y+33,8)
+  const socket=grad(x-30,22)*grad(y+11,14)
+  const cheek=grad(x-36,21)*grad(y+36,19)
+  const upperLip=grad(x,22)*grad(y+54,5.3)
+  const chin=grad(x,22)*grad(y+87,15)
+  const shift=relief[0]*brow+relief[1]*bridge+relief[2]*tip+relief[3]*socket
+    +relief[4]*cheek+relief[6]*upperLip+relief[8]*chin
+  const halo=grad(x-28,28)*grad(y+63,14)
+  const dimple=[.008,0,.023,.046,.044,.068,.004,.068,-.037,.073,.05][id]*halo
+  // The jaw screens the upper neck from the sky. Keep the side of
+  // the neck lighter where scattered light reaches around the ears.
+  const neck=id===8?0:smooth(-87,-66,z)*smooth(-80,-113,y)*(.136+.091*grad(x,33))
+  return 1+.01*(shift*front+relief[5]*temple+relief[7]*jaw)-lower*growth-neck+dimple
+}
 raster(0,w,h,(i,a,b,c,A,B,C)=>{
   for(let j=2;j<stride;j++)at[j]=A*v[a+j]+B*v[b+j]+C*v[c+j]
   const weight=pigment(7,own,false)
   const symmetry=weight>.99?0:pigment(13,reverse,true)
+  const fade=undertone()
   for(let j=0;j<3;j++){
     const colour=sample(base,sw,at[2]-.5,at[3]-.5,j)*correction[j]
-    // Underside of the mandible and growth along the jaw in riders with
-    // heavier stubble. Match the falloff through the atlas seam at the neck.
-    const growth=[.05,0,.04,.117,.154,.104,.014,.041,.072,.112,.053][id]
-    const under=smooth(-51,-91,at[5])*smooth(-141,-109,at[5])*smooth(-25,-98,at[6])
-    const fade=(1-under*growth)
     const val=mix(mix(colour,reverse[j],symmetry),own[j],weight*.963)*fade
     rgb[i*3+j]=clamp(Math.round(val),1,255)
   }

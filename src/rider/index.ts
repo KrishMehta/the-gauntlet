@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { TieredTextures } from '../textures'
 import { dressHair } from './hair'
-import { skin, cornea } from './surface'
+import { skin, cornea, trainingKit } from './surface'
 import { Motion } from './motion'
 import { holdCarving } from './keepsake'
 import { createTailoring } from './proportions'
@@ -90,6 +90,7 @@ function asset(name: string): Promise<THREE.Group> {
           if (shared) material[channel] = shared
           else textures.set(key, texture)
         }
+        if (node.name === 'Uniform' || node.name.startsWith('Kit')) trainingKit(material)
         if (node.name === 'Hair') dressHair(material)
         if (node.name === 'Face') skin(material)
         if (node.name === 'Eyes') cornea(material)

@@ -10,9 +10,9 @@ from fibres import uv
 
 # Pigment and roughness, in rider order.
 FINISH = [
-    ('554133', .62), ('2d2420', .68), ('352923', .65), ('563d31', .65),
-    ('9c8569', .72), ('563a2a', .66), ('4c3e36', .66), ('2a211e', .67),
-    ('232125', .63), ('392923', .67), ('b7936d', .66),
+    ('554133', .62), ('2d2420', .68), ('352923', .65), ('684833', .64),
+    ('ae916e', .70), ('65402c', .65), ('4c3e36', .66), ('2a211e', .67),
+    ('211f24', .60), ('392923', .67), ('c4996d', .65),
 ]
 # A trace of warm reflected skin under the fine clipped hairs at the temples.
 ROOT = ['b58975','633e31','905c44','bb8360','b8856d','a26a50',
@@ -53,7 +53,7 @@ class Groom:
         if self.index==4:
             cut-=.068*ease(.14,.63,theta)*ease(1.17,.76,theta)
         if self.index in (4,5,6,9,10):
-            cut-=.086*ease(1.68,2.47,theta)+.021*ease(2.77,PI,theta)
+            cut-=(.022 if self.index in (9,10) else .086)*ease(1.68,2.47,theta)+.021*ease(2.77,PI,theta)
             cut-=.012*np.exp(-((theta-1.168)/.098)**2)
         if self.index==0:
             cut-=.231*np.exp(-((theta-1.13)/.195)**2)
@@ -109,8 +109,10 @@ class Groom:
         rng=self.pattern
         crop=self.index in (4,5,6,9,10)
         skin=tint(ROOT[self.index])
-        for k in range(186):
-            a=(k+rng.uniform(-.36,.36))*TAU/186-PI
+        # Most of the hairline sits below longer layers on these cuts.
+        count=105 if self.index==8 else (143 if self.index in (2,6,7) else 186)
+        for k in range(count):
+            a=(k+rng.uniform(-.36,.36))*TAU/count-PI
             temple=ease(.67,1.19,abs(a))*ease(1.9,1.32,abs(a))
             t=np.linspace(0,1,10)
             phase=rng.uniform(0,TAU)
@@ -137,7 +139,7 @@ class Groom:
                 q[:,0]+=.0022*np.sin(6*t+phase)
                 self.strand(q,n,rng.uniform(.00031,.00062),color)
         for side in (-1,1):
-            for j in range(33):
+            for j in range(21 if self.index==8 else 33):
                 t=np.linspace(0,1,12)
                 a=side*rng.uniform(.53,1.42)
                 p,n=self.path(a-side*.24*(1-t)+.038*np.sin(6*t+j),mix(.24,-.036,t))
@@ -151,7 +153,7 @@ class Groom:
         rng=self.pattern
         skin=tint(ROOT[self.index])
         for sign in sides:
-            for k in range(393):
+            for k in range(342 if self.index==10 else 393):
                 angle=sign*(.82+rng.random()**1.21*2.34)
                 v=.027+.72*rng.random()**1.04
                 t=np.linspace(0,1,6)
@@ -169,7 +171,7 @@ class Groom:
         # Pulled-out filaments from the crown catch a rim along the contour.
         rng=self.pattern
         long=self.index in (2,3,7,8,10)
-        for j in range(164):
+        for j in range(82 if self.index==8 else 164):
             t=np.linspace(0,1,12)
             a=TAU*rng.random()-PI
             v=rng.uniform(.19,1.)
@@ -183,6 +185,8 @@ class Groom:
             p+=n*(amount*(np.sin(PI*t)**.63+.44*t*t)-.006*(1-t)**3)[:,None]
             p+=side*(amount*(.52*u+.81*np.sin(t*4+phase)*t))[:,None]
             p[:,1]+=amount*(.68+np.sin(7*t+phase))*t*t
+            if self.index==8:
+                p[1:-1]=.52*p[1:-1]+.24*(p[:-2]+p[2:])
             c=self.color*rng.uniform(.67,1.77)
             self.strand(p,n,rng.uniform(.00031,.00068),c)
 
@@ -237,7 +241,7 @@ class Groom:
                 v=.001+.018*np.sin(5*t+k)+.074*t
                 p,n=self.path(a,v)
                 p+=n*(.0064*np.sin(PI*t)-.0018*(1-t)**2)[:,None]
-                c=mix(tint(ROOT[0]),self.color,(.69+.29*t)[:,None])
+                c=mix(tint(ROOT[0]),self.color,(.51+.43*t)[:,None])
                 self.veil(p,n,.0031,.00049,c,chart=4,rows=2)
 
     @staticmethod
@@ -273,7 +277,9 @@ class Groom:
         if h<8:return
         error=mag(patch[1:-1]-.5*(patch[:-2]+patch[2:])).max(axis=1)
         keep=np.ones(h,dtype=bool)
-        keep[1:-1:2]=error[::2]>.00046
+        # The dense overlapping waves can shed more of their interior rows.
+        tolerance=.000546 if self.index==8 else .00046
+        keep[1:-1:2]=error[::2]>tolerance
         count=np.count_nonzero(keep)
         if count==h:return
         pieces=self.m.meshes['Hair']
@@ -295,7 +301,11 @@ class Groom:
         seed=self.pattern
         y0=seed.uniform(.001,.059)
         y1=seed.uniform(.87,.996)
-        tex=uv(1-u if seed.random()<.5 else u,mix(y0,y1,v),chart)
+        u=1-u if seed.random()<.5 else u
+        if chart==0 and rows==2 and self.index in (2,7,8,9,10):
+            # Use the same translucent strip as individual flyaways.
+            u=.014+.053*u
+        tex=uv(u,mix(y0,y1,v),chart)
         self.m.grid(patch,weights,self.bands(color,rows),uv=tex)
         normals=self.m.meshes[self.m.layer][-1][0]['NORMAL'].reshape(patch.shape)
         radial=unit(p-self.center)
@@ -437,8 +447,8 @@ class Groom:
             # The last few turns wrap over the temple, the ends silvered
             # gradually with several brown fibres still visible among them.
             silver=ease(-.016,.71,np.sin(t+.022+.13*(j-1))+.124*np.cos(t))
-            silver*=.956+.041*np.sin(11*t+j)
-            light=tint(['c2c3c1','d4d6d8','b0b3b5'][j])
+            silver*=.983+.015*np.sin(11*t+j)
+            light=tint(['cccbc9','d7d8dc','b7babc'][j])
             color=mix(self.color*[.85,1.16,.79][j],light,silver[:,None]**2)
             phase=6*t+TAU*j/3+.29*np.sin(3*t)+.056*np.sin(t*11+j)
             p=mid+side*(size*np.sin(phase))[:,None]+normal*(.57*size*np.sin(2*phase))[:,None]
@@ -546,6 +556,22 @@ class Groom:
                 p[:,2]+=rng.uniform(.048,.116)*t
                 self.strand(p,n,.00043,tint('a97653'),self.loose)
 
+        # A few pieces thread through the braid before blowing out past
+        # the cheek. The outer loops are lighter where the plait is silver.
+        for guide in [
+            [[26,61,-54],[58,57,-70],[69,40,-70],[65,15,-73],[74,-16,-63],[79,-33,-53],[70,-56,-61]],
+            [[45,58,-43],[64,54,-58],[73,28,-60],[77,3,-52],[81,-29,-25],[99,-45,-13],[124,-57,3]],
+            [[52,51,-18],[79,54,-30],[82,26,-47],[74,5,-57],[70,-13,-62],[68,-25,-57],[77,-50,-51]],
+            [[47,10,35],[75,19,45],[87,-3,37],[98,-20,41],[124,-23,53],[158,-43,66]],
+            [[44,11,30],[70,17,47],[86,-11,32],[101,-36,23],[125,-42,31],[151,-65,41]],
+            [[-43,49,-24],[-65,48,-55],[-77,30,-42],[-73,7,-50],[-69,-13,-61],[-76,-28,-52]],
+        ]:self.tendril(guide,.76)
+        for guide in [
+            [[25,65,-34],[38,92,-67],[59,89,-58],[77,70,-49],[76,63,-40],[76,54,-35]],
+            [[11,56,-24],[40,95,-59],[70,78,-59],[70,53,-60],[77,47,-53],[77,38,-41]],
+            [[34,36,-34],[64,74,-67],[85,60,-44],[86,31,-30],[84,24,-15],[81,23,-10]],
+        ]:self.tendril(guide,.52,color=tint('877970'))
+
     def cornrows(self):
         """Rhiannon. Distinct scalp rows continue into short free plaits."""
         rng=self.rng
@@ -597,7 +623,7 @@ class Groom:
                 # The braid falls clear of the collar, closing in on the neck
                 # slightly before swinging out to the loose ends.
                 tip=V([s*(w+rng.uniform(-.004,.004)),rng.uniform(1.53,1.566),z+rng.uniform(-.008,.006)])
-                tip[1]+=.023*ease(.062,.093,w)+.009
+                tip[1]+=.017*ease(.062,.093,w)+.012
                 v=np.linspace(0,1,32)
                 q=mix(p[-1],tip,v[:,None])
                 q+=V([s*.0014,0.,.0047])*np.sin(PI*v[:,None])
@@ -613,7 +639,7 @@ class Groom:
                 normal=unit(curve(normals,pos/(len(line)-1)))
                 side=unit(np.cross(unit(np.gradient(p,axis=0)),normal))
                 normal=unit(np.cross(side,unit(np.gradient(p,axis=0))))
-                width=.00530-.00160*ease(.44,.98,l/l[-1])
+                width=.00525-.00052*ease(.44,.98,l/l[-1])
                 width*=.36+.64*ease(.0,.028,l)
                 width*=1-.49*ease(.982,1,l/l[-1])
                 width*=rng.uniform(.91,1.085)
@@ -633,7 +659,7 @@ class Groom:
                     self.core(p+cross+raised,.77*width,.79*width,normal,color,trailing,5,.35,.29)
                     q=p+cross+raised+normal*(.74*width)[:,None]
                     self.veil(q,normal,width*1.02,.0008,color,trailing,2,2)
-                if j in (1,3,5):
+                if j in (0,1,2,3,4,5,7):
                     # Smaller under-plaits splay independently below each ear.
                     v=np.linspace(0,1,39)
                     anchor=p[int(count*.61)]
@@ -645,7 +671,7 @@ class Groom:
                     n=unit(mix(normal[int(count*.61)],normal[-1],v[:,None]))
                     x,_=self.frame(path,n)
                     phi=v*TAU*4.6+j
-                    r=.00282*(1-.34*v**3)
+                    r=.00353*(1-.27*v**3)
                     for h in (-1,1):
                         q=path+x*(.57*r*h*np.cos(phi))[:,None]
                         q+=n*(.44*r*h*np.sin(phi))[:,None]
@@ -701,7 +727,7 @@ class Groom:
         for k in range(61):
             u=np.clip((k+rng.uniform(-.55,.55))/60,0,1)
             t=np.linspace(0,1,29)
-            length=rng.uniform(.70,1.067)
+            length=rng.uniform(.82,1.075)
             p=self.center+curve(curve(guides,u),t*length)
             p+=(unit(p-self.center)*.0041+(Y*.003-X*.003))*ease(.45,.15,t[:,None])
             d=unit(p-self.center)
@@ -710,13 +736,13 @@ class Groom:
             phase=rng.uniform(0,TAU)
             height=rng.uniform(-.008,.009)
             p+=d*((height+.0032*np.sin(10*t+phase))*ease(.02,.36,t))[:,None]
-            p[:,0]+=.0082*np.sin(15*t+phase)*t
+            p[:,0]+=.0101*np.sin(15*t+phase)*t
             p[:,2]+=.011*np.sin(11*t+1.7*k)*t
             p[:,1]+=.0048*np.cos(11*t+.7*k)
-            width=rng.uniform(.0052,.0105)*(.61+.46*np.sin(PI*t**.78))*(1-.965*t**2.5)
+            width=rng.uniform(.0057,.0114)*(.61+.46*np.sin(PI*t**.78))*(1-.965*t**2.5)
             width+=.00016
             ratio=ease(.04+rng.uniform(0,.088),rng.uniform(.24,.51),t)
-            rose=tint(['d36d7d','ee99a1','c65e74','e38895','eba3ab'][k%5])
+            rose=tint(['ec658d','f794ac','de4f72','f47a92','ff9ab1'][k%5])
             color=mix(self.color,rose,ratio[:,None]**1.41)*rng.uniform(.77,1.23)
             self.lock(p,width,width*.65,d,color,self.loose,5,.094)
             self.strand(p+width[:,None]*d*.72,d,.0011,color*1.13,self.loose)
@@ -738,7 +764,7 @@ class Groom:
             p[:,2]+=.0063*np.sin(t*9+.78*k)
             p[:,1]-=.013*t**2
             p-=d*(.008*(1-t))[:,None]
-            c=mix(tint('873945'),tint('ec938c'),(.69+.29*t)[:,None])*rng.uniform(.76,1.22)
+            c=mix(tint('b83d5c'),tint('fc809c'),(.69+.29*t)[:,None])*rng.uniform(.76,1.22)
             w=rng.uniform(.0071,.0132)*(.4+.67*np.sin(PI*t))
             self.veil(p,d,w,.4*w,c,self.loose,chart=1,rows=3)
             self.veil(p+d*.003,d,w*.81,.26*w,c*1.09,self.loose,chart=2,rows=2)
@@ -763,11 +789,11 @@ class Groom:
                 d=unit(p-self.center)
                 d[:,1]*=1-ease(.3,.65,t)
                 d=unit(d)
-                shade=tint(['cf7485','f897a1','f999ac','c96777'][k%4])
+                shade=tint(['e76a8d','ff869f','fb92ad','df4e71'][k%4])
                 ratio=ease(.043,rng.uniform(.23,.42),t)
                 color=mix(self.color,shade,ratio[:,None]**1.29)*rng.uniform(.87,1.17)
                 w=rng.uniform(.0032,.0077)*(.21+.91*np.sin(PI*t)**.9)*(1-.93*t**1.43)+.00012
-                if j==1:w*=.58
+                if j==1:w*=.82
                 self.lock(p,w,w*.74,d,color,self.loose,5,.084,soft=.23)
                 for s in (-1,1):
                     q=p+d*(w*.64+.0026*t)[:,None]
@@ -779,6 +805,28 @@ class Groom:
             return p,n,n[...,1]
         self.clip(shape,(-1,))
         self.windswept()
+        # A brighter dyed layer crosses the shaved line and splits at the
+        # jaw. Lift the strands clear of the eye without hiding the part.
+        for guide in [
+            [[-39,56,-55],[-16,75,-96],[18,69,-115],[29,43,-115],[31,17,-110],[46,-3,-103],[49,-29,-105]],
+            [[-38,64,-31],[-24,86,-87],[12,68,-111],[28,37,-109],[37,13,-106],[54,-16,-107],[51,-37,-98]],
+            [[-41,56,-53],[-20,80,-87],[13,80,-113],[43,53,-116],[55,13,-110],[65,-32,-103],[68,-90,-99]],
+            [[-41,65,-28],[-11,93,-86],[44,83,-92],[64,49,-99],[74,17,-96],[91,-8,-94],[99,-44,-75],[112,-69,-71]],
+            [[-33,64,-34],[-14,91,-88],[21,84,-104],[47,63,-103],[53,24,-107],[63,-8,-106],[72,-56,-98],[69,-90,-86]],
+            [[-31,71,-26],[7,105,-78],[57,90,-80],[78,57,-93],[85,22,-84],[83,-21,-88],[91,-62,-81],[84,-96,-76]],
+            [[-36,64,-25],[-8,107,-70],[51,100,-81],[91,60,-66],[106,7,-59],[105,-28,-53],[121,-67,-34]],
+            [[-43,62,-14],[-7,114,-55],[59,100,-68],[90,50,-74],[106,2,-65],[118,-25,-54],[130,-33,-48]],
+            [[-36,68,-31],[-1,102,-76],[52,85,-84],[81,48,-95],[90,1,-88],[87,-32,-84],[97,-68,-72],[99,-107,-52]],
+        ]:self.tendril(guide,1.18,color=tint('f781a0'))
+        for width,guide in [
+            (10, [[-32,59,-41],[-15,78,-92],[18,66,-113],[47,42,-111],[51,1,-112],[78,-32,-98],[68,-64,-93],[64,-97,-80]]),
+            (12, [[-43,56,-39],[-23,89,-71],[22,91,-96],[68,60,-99],[81,3,-92],[78,-34,-86],[104,-71,-68],[91,-101,-53]]),
+            (13, [[-29,64,-29],[-4,99,-78],[37,91,-99],[74,47,-104],[94,10,-86],[97,-27,-85],[85,-66,-79],[96,-100,-68]]),
+            (11, [[-31,63,-25],[-5,104,-67],[41,103,-90],[80,60,-91],[91,23,-82],[113,-17,-65],[106,-58,-65],[103,-98,-53]]),
+            (12, [[-43,61,-16],[2,109,-45],[53,101,-79],[83,55,-76],[110,2,-72],[103,-25,-66],[118,-62,-59],[120,-91,-50]]),
+            ( 5, [[-38,47,-36],[-25,79,-85],[15,62,-105],[25,34,-114],[35,11,-112],[49,-13,-105],[53,-40,-102]]),
+        ]:self.crest(guide,width,1.16,tint('ee668a'))
+
         # Five graduated silver rings. Their planes turn with the ear
         # cartilage into a larger lobe hoop at the bottom.
         for x,y,z,r,tilt in [(-86,1637,-24,4,.26),(-86,1626,-20,4.1,.05),
@@ -797,14 +845,14 @@ class Groom:
         # Dimensions are millimetres except length (fraction of a meridian)
         # and sweep (radians). Positive X is the rider's right.
         rise,side,radius,length,sweep,nape={
-            2:(21,17,10,.51, .30,11),  # Ridoc
-            3:(14, 6, 6,.48, .56, 3),  # Sawyer
-            4:( 4, 0, 2,.19,-.21, 0),  # Jack
-            5:(11, 3, 7,.34,-.31, 1),  # Dain
-            7:(20,21,12,.35, .05,15),  # Bodhi
-            8:(18, 9, 8,.50,-.28, 6),  # Xaden
-            9:(10, 2, 5,.37, .39, 2),  # Garrick
-           10:(13, 3, 6,.35, .22, 3),  # Liam
+            2:(21,19,10,.51, .30,10),  # Ridoc
+            3:(16, 8, 6,.48, .56, 4),  # Sawyer
+            4:( 3, 0, 2,.18,-.21, 0),  # Jack
+            5:(10, 3, 6,.34,-.31, 1),  # Dain
+            7:(20,22,12,.35, .05,14),  # Bodhi
+            8:(20,18, 9,.52,-.26,13),  # Xaden
+            9:(12, 4, 6,.37, .39, 3),  # Garrick
+           10:(13, 4, 6,.35, .22, 4),  # Liam
         }[self.index]
         rng=self.rng
         self.target=unit(V([sweep*.29,1.,.40]))
@@ -829,17 +877,18 @@ class Groom:
                          np.sin(29*y+37*z+1.4*np.sin(x*26)))*ease(.01,.17,t)
             return p+n*h[...,None],n,upper
 
-        u,v=np.meshgrid(np.linspace(0,1,102),np.r_[0,.017,np.linspace(.042,1,20)])
+        cols,rows=(85,16) if self.index in (2,7,8,10) else (102,20)
+        u,v=np.meshgrid(np.linspace(0,1,cols),np.r_[0,.017,np.linspace(.042,1,rows)])
         a=TAU*u
         p,n,upper=shape(a,v)
         p[0]-=.003*n[0]
         color=self.color*(.81+.22*v+.047*np.cos(28*a+v*7))[...,None]
         if self.index in (4,5,9,10):
-            fade=(.06+(.43 if self.index==4 else .27)*(1-upper))*ease(.49,0,v)
+            fade=(.06+(.58 if self.index==4 else .27)*(1-upper))*ease(.49,0,v)
             color=mix(color,tint(ROOT[self.index]),fade[...,None])
         self.scalp(p,n,color,v)
 
-        count=119 if long else (130 if self.index==7 else 207)
+        count=97 if self.index==8 else (119 if long else (130 if self.index==7 else 207))
         # The short foundation beneath Bodhi's distinct outer ringlets
         # only needs eight samples. Keep the outer locks at full resolution.
         t=np.linspace(0,1,12 if long else (8 if self.index==7 else 10))
@@ -857,10 +906,15 @@ class Groom:
                 # shallow crest that merges smoothly with the scalp.
                 start=min(.995,v+length*rng.uniform(.38,.71))
                 end=max(.01,start-length*rng.uniform(.82,1.2))
+                if self.index==8:
+                    t=np.linspace(0,1,25 if start>.695 else 12)
+                    arch=np.sin(PI*t)**.76
                 theta=a+sweep*t+.092*np.sin(6*t+k)
                 p,n,_=shape(theta,mix(start,end,t))
                 lift=(.001+.0016*np.cos(7*t+.32*k))*arch-.006*(1-arch)
                 p+=n*lift[:,None]
+                if self.index==8:
+                    p[1:-1]=.58*p[1:-1]+.21*(p[:-2]+p[2:])
                 width=.0095*rng.uniform(.76,1.17)
             else:
                 right=perp(n,V([np.cos(a),0.,np.sin(a)]))
@@ -897,11 +951,92 @@ class Groom:
         self.fuzz(shape)
         if long or self.index==7:self.nape(shape)
         self.windswept()
+        if self.index in (2,7,9,10):self.loose_layers()
+
+    def loose_layers(self):
+        # Curves in the head frame. A lock passes over the rim of the ear
+        # before it coils up, while its neighbour folds into the nape.
+        if self.index==2:
+            # Ridoc's longer tousled waves conceal the top of the ear.
+            sides=[
+                (13, [[51,54,-31],[78,65,-64],[100,50,-50],[112,29,-26],[113,12,7],[104,-1,27],[114,10,39]]),
+                (10, [[61,29,-27],[81,37,-51],[96,24,-45],[102,2,-34],[95,-11,-9],[95,-8,13],[106,8,21]]),
+                (13, [[62,33,13],[89,37,26],[103,12,44],[96,-23,44],[85,-41,56],[85,-48,73],[95,-36,82]]),
+                (9, [[53,8,28],[78,0,48],[83,-23,48],[73,-44,57],[74,-58,62],[81,-62,73],[88,-53,83]]),
+            ]
+            fringe=[
+                [[-24,63,-47],[9,101,-76],[53,99,-91],[77,80,-79],[94,70,-76],[114,82,-48]],
+                [[-4,70,-68],[-18,96,-99],[-38,87,-106],[-57,55,-95],[-49,29,-104],[-34,24,-111],[-28,37,-110]],
+                [[23,52,-49],[43,85,-104],[72,61,-100],[69,37,-111],[49,28,-115],[48,14,-114],[65,8,-104]],
+            ]
+        elif self.index==7:
+            # Bodhi's outer curls are more open than the tight underlayer.
+            sides=[
+                (12, [[37,59,-28],[64,92,-68],[92,77,-57],[103,59,-48],[97,39,-67],[84,54,-77],[89,68,-69]]),
+                (10, [[53,53,-32],[82,78,-49],[102,55,-26],[109,25,-8],[102,3,-16],[96,5,-34],[98,17,-44]]),
+                (11, [[61,31,-13],[85,41,-27],[94,18,-23],[94,-3,-7],[101,-7,13],[106,7,25],[98,15,12]]),
+                (13, [[61,22,18],[92,31,30],[108,6,38],[102,-19,43],[90,-36,33],[85,-24,21],[97,-12,23]]),
+                (11, [[51,4,29],[80,-8,43],[87,-30,49],[81,-49,55],[73,-57,68],[82,-53,70],[86,-35,64]]),
+            ]
+            fringe=[
+                [[-10,64,-52],[14,101,-96],[35,96,-111],[44,76,-112],[41,59,-121],[22,62,-123],[26,77,-118]],
+                [[-30,56,-46],[-54,82,-94],[-67,55,-96],[-59,38,-109],[-39,37,-118],[-43,53,-115],[-56,58,-105]],
+                [[4,79,-49],[-20,108,-84],[-54,110,-71],[-78,82,-76],[-89,65,-69],[-100,73,-64],[-99,88,-46]],
+            ]
+        elif self.index==9:
+            # Garrick's short curls lift at the root and turn back at the ear.
+            sides=[
+                (8, [[41,56,-51],[62,75,-68],[82,63,-59],[88,45,-44],[83,36,-53],[75,47,-68],[86,57,-56]]),
+                (10, [[52,43,-28],[78,56,-44],[92,39,-44],[88,19,-36],[81,14,-23],[89,19,-10],[94,33,-7]]),
+                (9, [[62,30,-3],[78,39,-22],[91,21,-22],[86,11,2],[87,13,17],[99,21,12],[97,37,2]]),
+                (8, [[59,31,14],[81,43,25],[90,20,40],[82,2,39],[82,-14,43],[91,-8,58],[93,9,57]]),
+            ]
+            fringe=[
+                [[11,63,-46],[25,97,-82],[53,79,-98],[61,49,-99],[48,38,-110],[34,47,-112],[43,57,-108]],
+                [[-28,67,-40],[-2,90,-92],[23,81,-105],[25,59,-107],[11,47,-112],[0,55,-111],[8,62,-111]],
+                [[-7,75,-48],[-42,89,-81],[-61,68,-94],[-72,48,-80],[-87,54,-65],[-82,71,-61],[-69,76,-67]],
+                [[13,76,-31],[39,104,-63],[62,89,-71],[68,76,-76],[80,73,-66],[85,86,-47],[80,93,-38]],
+                [[-9,72,-31],[1,101,-75],[12,108,-77],[22,93,-89],[16,79,-105],[-4,77,-101],[-9,93,-93]],
+                [[-14,68,-44],[-39,90,-78],[-41,105,-69],[-22,103,-70],[-15,88,-96],[-35,69,-100],[-49,75,-86]],
+            ]
+        else:
+            # A few wider, loosely separated blond waves on Liam.
+            sides=[
+                (10, [[41,57,-42],[65,76,-56],[76,59,-61],[82,34,-46],[88,34,-26],[92,49,-23]]),
+                (8, [[56,42,-19],[79,48,-41],[83,29,-39],[80,12,-21],[83,8,-3],[88,18,3]]),
+                (8, [[62,38,9],[79,45,18],[82,29,34],[81,12,42],[79,1,49],[80,9,65]]),
+            ]
+            fringe=[
+                [[9,76,-46],[48,95,-85],[59,69,-99],[49,46,-106],[30,34,-113],[31,14,-112],[42,8,-108]],
+                [[-15,80,-46],[-5,108,-84],[14,94,-100],[34,74,-106],[50,74,-104],[63,89,-98],[51,105,-97]],
+                [[-21,61,-55],[-49,82,-81],[-56,63,-98],[-45,41,-108],[-29,43,-110],[-27,55,-103]],
+            ]
+        for side in (-1,1):
+            for k,(width,path) in enumerate(sides):
+                guide=V(path,dtype=float)*[side,1,1]
+                t=np.linspace(0,1,len(guide))
+                guide[:,1]+=side*6*np.sin(t*5.+k)
+                guide[:,2]+=side*5*np.sin(t*4.+k)*t
+                if self.index in (9,10):
+                    guide[:,0]*=.968
+                    self.spray(guide,5,.37*width,4.2,color=self.color*(.76 if self.index==10 else 1.))
+                else:
+                    self.crest(guide,width,.67)
+                if k%2==0:self.tendril(guide,1.12)
+        for guide in fringe:
+            self.tendril(guide,1.18)
+            if self.index==9:self.spray(guide,5,3.8,4.6)
 
     def spray(self,path,count=5,width=2.8,jitter=3.0,weights='Head',color=None):
         # A loose wisp, drawn with no solid centre. Each small bundle leaves
         # its neighbours at a different point after following the guide.
         rng=self.pattern
+        if self.index in (5,9):
+            # The short cuts curl back onto the forehead above the brow,
+            # with tighter coils at the centre of Dain's hairline.
+            path=V(path,dtype=float).copy()
+            path[:,1]+= (8. if self.index==5 else 4.)*ease(72.,28.,path[:,1])
+            if self.index==5:path[:,0]=.77*path[:,0]+.23*np.mean(path[:,0])
         steps=25 if self.index in (2,3,5,7,8,9) else 21
         t=np.linspace(0,1,steps)
         start=self.center+V(path[0])*.001
@@ -928,14 +1063,17 @@ class Groom:
         # Weave short curls directly into the nape. The outermost row
         # starts behind the ear, leaving the auricle and the collar clear.
         rng=self.pattern
+        full=self.index in (2,7)
+        count=24 if full else (19 if self.index==8 else 28)
         for s in (-1,1):
-            for k in range(28):
-                a=s*(1.835+(k+rng.uniform(0,1))*.047)
+            for k in range(count):
+                a=s*(1.835+(k+rng.uniform(0,1))*1.316/count)
                 t=np.linspace(0,1,17)
-                b=rng.uniform(.145,.3)
-                shoulder,_,_=shape(a,.104)
+                b=rng.uniform(.255,.40) if full else rng.uniform(.145,.3)
+                level=.176+.037*np.sin(k*2.11+s*.54) if full else .104
+                shoulder,_,_=shape(a,level)
                 root,_,_=shape(a,b)
-                end,_,_=shape(a,.046)
+                end,_,_=shape(a,.091 if full else .046)
                 n=np.array([np.sin(a),0.,-np.cos(a)])
                 side=np.array([s*np.cos(a),0.,s*np.sin(a)])
                 reach=.58 if self.index==3 else 1.
@@ -946,6 +1084,13 @@ class Groom:
                 finish=end+n*offset-Y*drop
                 p=curve([root-n*.009,start,end+n*offset*.89,
                          mix(end,finish,.57)+n*offset*.74,finish],t)
+                if full:
+                    # Keep a continuous sweep from the occiput into the
+                    # nape, then splay the irregularly spaced tips.
+                    phase=k*1.74+.4*s
+                    p+=n*((.008+.005*np.sin(phase))*np.sin(t*(2.22+.31*np.cos(k))))[:,None]
+                    p+=side*((.011+.004*np.sin(k))*np.sin(5*t+phase)*np.sin(PI*t))[:,None]
+                    p+=Y*((-.003+.007*np.cos(k*3.7))*t**3)[:,None]
                 p[:,1]=np.clip(p[:,1],1.534,None)
                 angle=t*TAU*rng.uniform(.63,1.02)+rng.uniform(0,TAU)
                 p+=side*(offset*np.cos(angle)*t)[:,None]
@@ -955,41 +1100,274 @@ class Groom:
                     p+=Y*(.011*np.cos(8*t+k)*t*t)[:,None]
                 w=(.0062+.0046*np.sin(PI*t))*(1-.77*t*t)
                 c=self.color*rng.uniform(.81,1.42)
+                if full:
+                    p[1:-1]=.58*p[1:-1]+.21*(p[:-2]+p[2:])
+                    w*=.61+.27*np.sin(PI*t)
                 self.veil(p,n,w*1.42,.53*w,c,chart=1,rows=3)
                 q=p+n*(w*.62+.0011*t)[:,None]
                 self.veil(q,n,w,.26*w,c*1.22,chart=2,rows=2)
                 self.strand(q+side*.0033,n,.00051,c)
 
+    @staticmethod
+    def tip_weights(p,bend):
+        # The nape hinge already inherits head motion and wind. Map the
+        # whole width of each lock to its guide, keeping the root fixed.
+        amount=bend*ease(.13,1.,np.linspace(0,1,len(p)))
+        def weights(v):
+            tail=np.repeat(amount,len(v)//len(p))
+            return {'Head':1-tail,'Tail0':tail}
+        return weights
+
+    def crest(self,controls,width,drift=1.,color=None):
+        """Layer a thin solid keel, two separated ribbons and loose ends.
+
+        A centre line remains legible at play distance. The split outer
+        layers lift away from it and curl independently past the contour.
+        Follow the same skin weights around the whole cross section.
+        """
+        rng=self.pattern
+        detail=3
+        if self.index==8:
+            peak=max(point[1] for point in controls)
+            detail=6 if peak>80 else 4 if peak>=73 else 3
+        t=np.linspace(0,1,detail*len(controls)+2)
+        arch=np.sin(PI*t)**.57
+        p=self.center+curve(V(controls)*.001,t)
+        s,n=self.frame(p,unit(p-self.center))
+        weights=self.tip_weights(p,.12+.08*drift)
+        phase=rng.uniform(0.,TAU)
+        width*=.001
+        slender=width<.006
+        w=width*(.29*(1-t)+.78*arch)*(.86+.14*np.sin(11*t+phase))
+        w*=.57 if slender else .93
+        if color is not None:
+            # The long dyed lengths retain their body down to the jaw.
+            w*=1.-.81*ease(.75,1.,t)
+        else:
+            w*=1.-(.61 if slender else .83)*ease(.47,1.,t)
+        c=self.color if color is None else mix(self.color,color,ease(.04,.35,t[:,None]))
+        c=c*rng.uniform(.78,1.22)
+        # Keep the reflective edge on the outer ribbons. The narrow core
+        # fills the gaps through which the sky would otherwise show.
+        core=1 if self.index==8 and slender else 0
+        self.veil(p-n*(.13*w)[:,None],n,(.45 if slender else .24)*w,.36*w,c*.68,weights,core,3,.51)
+        for k in (-1,1):
+            f=t*(8.6+2.1*k)+phase
+            offset=w*(.39+.24*np.cos(f))+.005*drift*np.sin(f)*t
+            lift=w*(.51+.46*np.sin(f))+.0037*drift*np.cos(f)*t
+            q=p+k*s*offset[:,None]+n*lift[:,None]
+            spread=.72*w+.00082*(1.-t*t)
+            self.veil(q,unit(n+k*s*.47),spread,.45*w,c,weights,
+                      2 if slender else 1,2 if slender or k<0 else 3,.48)
+            q+=n*(w*.35+.0034*drift*arch*np.cos(f+1.3))[:,None]
+            q+=s*(k*w*.4+.0046*drift*(t+.25)*np.sin(f*.81+.37))[:,None]
+            self.veil(q,n,.86*spread+.00062,w*.16,c*1.18,weights,4,2,.62)
+            q+=s*(k*w*.42+.0052*drift*t*np.sin(.55*f+1.6))[:,None]
+            self.strand(q,n,.00048,c*1.28,weights)
+            if k<0:continue
+            q=p-s*(.24*w+.0095*drift*t*np.cos(.62*f))[:,None]
+            q+=n*(w+.010*drift*arch*np.sin(.73*f))[:,None]
+            self.strand(q,n,.00048,c*1.16,weights)
+
+
+    def tendril(self,guide,width,count=2,color=None):
+        """A few separated filaments that break away from a common root."""
+        rng=self.pattern
+        if color is None:color=self.color
+        t=np.linspace(0.,1.,(4 if self.index in (0,6,8,10) else 3)*len(guide)+2)
+        p=self.center+curve(V(guide)*.001,t)
+        s,n=self.frame(p,unit(p-self.center))
+        for k in range(count):
+            a=k*TAU/count+rng.uniform(-.61,.61)
+            # Follow the lock at the root, then unwind in different planes.
+            wave=a+t*rng.uniform(4.,7.)
+            scatter=(.0025+.005*t)*ease(0.,.54,t)
+            q=p+s*(scatter*(np.cos(a)+.62*np.sin(wave)))[:,None]
+            q+=n*(scatter*(np.sin(a)+.93*np.cos(wave)))[:,None]
+            q+=(p[-1]-p[-2])*(rng.uniform(-2.1,1.2)*t**2)[:,None]
+            w=.001*width*rng.uniform(.41,.73)*(.37*(1-t)+.93*np.sin(PI*t)**.54)
+            if self.index==8:w*=.68-.24*t
+            w*=1.-.71*ease(.44,1.,t)
+            c=mix(self.color,color,ease(.07,.38,t[:,None]))*rng.uniform(.75,1.22)
+            weights=self.tip_weights(q,.24)
+            self.veil(q,n,w,.1*w,c,weights,0,2,.48)
+            self.strand(q+s*(w+.0016*t)[:,None],n,.00046,c*1.26,weights)
+
+    def storm(self):
+        # Xaden. The left of the portrait falls over the brow. The other
+        # side fans back into a rounded, layered sweep above the ear.
+        for width,guide in [
+            (15, [[-3,64,-65],[-32,89,-91],[-61,81,-83],[-75,68,-61],[-92,69,-42],[-102,84,-46]]),
+            (13, [[-23,54,-68],[-44,64,-90],[-63,50,-86],[-79,44,-63],[-91,47,-42],[-104,61,-37]]),
+            (14, [[-26,50,-63],[-50,56,-73],[-67,42,-68],[-82,30,-52],[-98,33,-19],[-104,47,-12]]),
+            (11, [[-45,36,-52],[-57,44,-80],[-68,29,-64],[-78,15,-51],[-91,14,-34],[-96,22,-23]]),
+            ( 5, [[-48,46,-47],[-63,47,-66],[-70,27,-62],[-72,0,-49],[-75,-24,-45]]),
+            ( 6, [[-49,42,-43],[-66,39,-58],[-75,16,-52],[-73,-1,-46],[-73,-24,-41],[-70,-41,-38]]),
+            ( 5, [[-47,35,-46],[-59,30,-69],[-63,15,-64],[-68,5,-58],[-74,-5,-45],[-76,-23,-43]]),
+            (11, [[-41,44,-41],[-64,39,-67],[-77,17,-58],[-85,3,-40],[-92,0,-17],[-98,12,9]]),
+            (13, [[-52,41,-19],[-70,43,-48],[-89,28,-41],[-92,14,-30],[-107,10,-10],[-117,26,7]]),
+            (14, [[-41,67,-41],[-55,76,-71],[-77,55,-77],[-96,51,-44],[-97,64,-23],[-88,70,-19]]),
+            (11, [[-8,44,-76],[-29,57,-97],[-58,60,-91],[-73,78,-68],[-96,69,-56],[-113,72,-65]]),
+            ( 4, [[-10,56,-74],[-22,67,-98],[-40,63,-109],[-57,53,-96],[-61,47,-82],[-64,40,-76]]),
+            ( 2, [[-24,68,-65],[-43,66,-101],[-60,61,-91],[-63,43,-83],[-65,24,-78],[-71,15,-63]]),
+            (14, [[24,44,-65],[45,77,-91],[64,72,-98],[76,52,-91],[91,39,-79],[116,43,-71],[132,59,-73]]),
+            (12, [[38,50,-42],[57,71,-73],[78,62,-78],[90,42,-72],[110,34,-59],[125,46,-63]]),
+            (14, [[45,63,-21],[62,80,-59],[83,70,-62],[94,59,-55],[109,71,-39],[102,83,-28]]),
+            (10, [[19,56,-76],[39,67,-106],[58,53,-104],[65,35,-101],[76,25,-91],[87,34,-67]]),
+            (10, [[42,44,-52],[58,49,-79],[79,39,-73],[88,23,-63],[112,13,-54],[126,25,-36]]),
+            (13, [[36,65,-52],[57,89,-87],[72,84,-90],[95,72,-81],[111,77,-68],[109,86,-56]]),
+            ( 8, [[15,89,-25],[44,111,-47],[74,99,-47],[94,76,-52],[113,75,-42],[125,85,-36]]),
+            (14, [[30,67,-30],[18,108,-59],[-7,110,-84],[-29,91,-92],[-40,94,-83],[-58,107,-62]]),
+            (12, [[26,63,-50],[21,92,-86],[1,85,-104],[-19,74,-110],[-37,83,-102],[-51,97,-77]]),
+            ( 9, [[-4,66,-61],[24,99,-81],[42,89,-93],[60,89,-89],[71,102,-67],[88,96,-57]]),
+            (11, [[-30,59,-38],[-49,86,-67],[-56,92,-76],[-68,96,-69],[-80,86,-59],[-91,90,-46]]),
+            ( 5, [[15,63,-68],[-8,72,-102],[-23,68,-109],[-42,80,-102],[-51,91,-93],[-62,90,-89]]),
+            ( 6, [[19,72,-57],[31,97,-97],[51,88,-107],[74,84,-95],[88,86,-75],[107,93,-83]]),
+        ]:self.crest(guide,width)
+
+        # The longest damp pieces turn back into a narrow point. Make the
+        # ones over the eyes irregular and keep clear of the scar.
+        for width,guide in [
+            (5.2, [[-10,67,-69],[-26,70,-99],[-36,54,-106],[-38,30,-108],[-32,14,-108],[-16,3,-105],[-6,-3,-106]]),
+            (2.6, [[-9,64,-72],[-25,60,-103],[-32,57,-110],[-37,37,-110],[-36,21,-108],[-30,9,-107],[-19,-1,-104]]),
+            (1.7, [[-17,67,-61],[-18,68,-96],[-31,49,-109],[-38,36,-108],[-32,24,-111],[-15,17,-109],[7,14,-108]]),
+            (2.4, [[-5,67,-62],[-9,67,-104],[-22,52,-109],[-22,39,-108],[-9,27,-109],[3,24,-108],[7,33,-109]]),
+            (1.7, [[3,57,-65],[1,67,-104],[-7,59,-113],[-6,39,-114],[-1,21,-113],[7,7,-111],[5,-5,-108]]),
+            (2.1, [[10,58,-65],[11,64,-112],[8,54,-114],[5,36,-111],[7,15,-109],[2,1,-107]]),
+            (4.2, [[14,65,-57],[26,78,-99],[30,58,-118],[19,39,-115],[18,25,-110],[29,14,-106],[28,5,-103]]),
+            (2.7, [[9,58,-71],[23,76,-107],[37,69,-117],[37,53,-116],[29,34,-115],[33,14,-109],[39,5,-107]]),
+            (4.1, [[18,47,-67],[40,66,-99],[58,52,-108],[61,22,-105],[56,1,-98],[59,-14,-92],[65,-28,-83]]),
+            (3.1, [[27,57,-64],[55,57,-97],[61,35,-111],[55,21,-111],[54,9,-112],[61,-5,-107],[66,-21,-99]]),
+            (5.1, [[31,54,-59],[62,64,-82],[76,47,-96],[72,27,-95],[79,14,-88],[90,16,-75],[100,25,-65]]),
+            (3.6, [[41,52,-61],[64,59,-87],[77,47,-91],[84,26,-86],[79,11,-86],[66,-11,-82],[72,-27,-75]]),
+        ]:self.crest(guide,width,.65)
+
+        # Fine outer curls split where the wind lifts them off the temple.
+        for width,guide in [
+            (1.1, [[21,60,-66],[39,86,-105],[67,75,-109],[81,54,-96],[102,50,-85],[117,63,-73]]),
+            (1.2, [[34,57,-55],[68,71,-81],[88,53,-86],[98,38,-76],[111,31,-75],[122,39,-79]]),
+            (1.0, [[37,63,-52],[73,69,-68],[90,36,-77],[95,23,-75],[105,20,-68],[115,24,-60]]),
+            (1.1, [[40,62,-54],[71,59,-96],[75,33,-99],[82,20,-88],[99,19,-79],[116,28,-75]]),
+            (1.2, [[45,50,-48],[84,70,-65],[97,70,-54],[107,78,-48],[119,72,-61],[113,59,-71]]),
+            ( .9, [[30,54,-62],[63,64,-92],[72,34,-88],[75,10,-84],[72,-12,-76],[83,-28,-68]]),
+            (1.2, [[11,60,-60],[42,77,-105],[54,47,-112],[53,20,-105],[58,-4,-98],[68,-17,-93],[76,-35,-72]]),
+            (1.0, [[15,58,-62],[32,73,-108],[45,54,-119],[40,32,-117],[32,14,-111],[40,-2,-106]]),
+            (1.1, [[1,52,-71],[1,60,-111],[-5,38,-114],[6,23,-111],[16,7,-109],[14,-6,-107]]),
+            (1.1, [[-15,55,-70],[-26,56,-111],[-35,42,-114],[-36,25,-109],[-20,15,-112],[9,18,-111]]),
+            ( .9, [[-11,55,-73],[-20,62,-108],[-38,44,-109],[-35,33,-114],[-27,14,-109],[-19,2,-107]]),
+            (1.1, [[-9,67,-69],[-34,63,-101],[-44,74,-104],[-54,93,-97],[-69,95,-87],[-81,74,-67]]),
+            (1.1, [[-22,72,-46],[-44,91,-83],[-70,99,-75],[-81,83,-74],[-86,55,-65],[-97,39,-48]]),
+            (1.2, [[-14,55,-70],[-32,62,-104],[-66,71,-95],[-86,59,-61],[-102,52,-31],[-111,61,-38]]),
+            (1.0, [[-46,55,-28],[-80,55,-38],[-95,39,-24],[-104,20,-19],[-100,7,-6],[-98,4,13]]),
+            (1.2, [[-28,63,-44],[-67,61,-78],[-86,34,-70],[-97,21,-42],[-110,27,-30],[-106,44,-23]]),
+            (1.0, [[-51,48,-21],[-81,53,-41],[-96,52,-62],[-98,62,-65],[-89,80,-59],[-76,75,-54]]),
+            (1.1, [[18,80,-37],[22,101,-84],[38,98,-95],[56,83,-109],[73,84,-104],[88,98,-97]]),
+            (1.3, [[16,75,-39],[4,95,-88],[-8,86,-112],[-24,78,-119],[-40,86,-109],[-51,98,-97]]),
+            (1.1, [[28,73,-41],[47,88,-95],[54,82,-115],[77,77,-111],[99,81,-97],[103,91,-82]]),
+        ]:self.tendril(guide,width)
+
+        # Give the reverse view a continuous, broken line from crown to nape.
+        for side in (-1,1):
+            for width,guide in [
+                (15, [[39,59,1],[70,74,-17],[87,55,-20],[96,46,2],[99,60,24],[92,68,20]]),
+                (13, [[59,41,-16],[74,52,-25],[93,43,-22],[96,23,-9],[101,15,18],[95,31,38]]),
+                (12, [[59,45,-18],[77,39,-29],[87,21,-13],[93,9,7],[103,7,22],[109,15,27]]),
+                (11, [[64,31,7],[80,35,-2],[92,23,14],[91,3,24],[83,-8,34],[87,-21,48],[96,-18,55]]),
+                (12, [[56,47,22],[85,54,21],[90,30,34],[85,15,51],[95,14,67],[104,28,66]]),
+                (11, [[61,11,30],[84,16,48],[80,-1,62],[72,-22,55],[77,-37,57],[89,-40,61]]),
+                ( 9, [[54,2,45],[74,-9,49],[75,-24,51],[65,-41,56],[71,-61,62],[79,-64,69]]),
+                ( 8, [[56,-6,40],[65,-17,50],[58,-36,58],[56,-54,56],[69,-71,51],[65,-81,40]]),
+                ( 9, [[42,-3,62],[50,-19,89],[48,-39,91],[44,-58,76],[53,-75,73],[48,-83,69]]),
+            ]:
+                points=V(guide,dtype=float)*[side,1,1]
+                points[:,1]+=side*3.
+                if side<0:
+                    # Sweep around the more exposed ear. The longer pieces
+                    # lift away from the nape and fold back under themselves.
+                    lo=ease(48.,13.,points[:,1])
+                    points[:,0]-=lo*ease(63.,95.,-points[:,0])*5.
+                    points[:,1]-=lo*ease(8.,54.,points[:,2])*6.
+                self.crest(points,width)
+
+        # Break the soft edge of the contour with lifted knots. The cheek
+        # side has one narrow sideburn and a longer curl behind the ear.
+        for width,guide in [
+            (1.6, [[-46,38,-30],[-67,32,-54],[-73,19,-56],[-71,-2,-49],[-72,-19,-47],[-72,-34,-43]]),
+            (2.1, [[-56,19,-22],[-76,21,-44],[-85,12,-33],[-89,5,-17],[-97,9,4],[-100,23,0]]),
+            (1.6, [[-49,32,17],[-86,43,28],[-105,29,19],[-108,12,0],[-107,4,-12],[-102,1,-14]]),
+            (2.2, [[-44,18,21],[-78,21,35],[-88,4,38],[-92,-20,27],[-86,-35,29],[-76,-46,31]]),
+            (1.8, [[-45,29,23],[-77,18,54],[-95,-4,39],[-86,-22,22],[-91,-33,26],[-99,-25,35]]),
+            (1.4, [[-41,16,31],[-70,-9,51],[-84,-26,32],[-79,-46,35],[-85,-58,46],[-79,-64,61]]),
+            (1.4, [[-29,0,47],[-65,-21,47],[-77,-40,36],[-70,-56,39],[-76,-75,53],[-62,-89,62]]),
+            (1.0, [[-41,43,-20],[-70,57,-45],[-89,53,-71],[-99,66,-68],[-96,78,-50],[-79,64,-45]]),
+            (1.4, [[-25,56,-56],[-47,74,-95],[-59,94,-98],[-76,97,-87],[-86,87,-65],[-76,70,-61]]),
+            (1.4, [[17,57,-45],[-7,71,-99],[-16,80,-118],[-35,79,-121],[-49,81,-105],[-66,91,-91]]),
+            (1.1, [[-4,61,-56],[13,82,-102],[-17,94,-110],[-39,93,-105],[-56,104,-103],[-61,100,-85]]),
+            (1.4, [[23,73,-49],[31,92,-92],[45,100,-104],[71,96,-92],[84,88,-86],[93,100,-87]]),
+            (1.6, [[6,64,-51],[36,78,-95],[53,86,-104],[74,72,-119],[92,75,-112],[106,87,-92]]),
+            (1.4, [[29,49,-38],[47,67,-85],[67,49,-91],[81,22,-87],[89,1,-75],[99,-8,-53]]),
+        ]:self.tendril(guide,width)
+
+        # Rolled lengths at the temple catch a line of sky through the
+        # gap at the top of the ear and spring apart at the ends.
+        for width,guide in [
+            (11, [[-55,45,-28],[-82,46,-56],[-103,32,-35],[-106,12,-4],[-98,7,12],[-102,19,35],[-109,30,24]]),
+            (10, [[-65,44,-16],[-82,27,-32],[-94,3,-8],[-100,0,13],[-109,-8,22],[-103,-19,23],[-89,-18,34]]),
+            (12, [[-56,9,27],[-82,-12,29],[-89,-29,35],[-84,-51,38],[-77,-64,59],[-85,-67,72]]),
+        ]:self.crest(guide,width,.89)
+        for guide in [
+            [[-72,36,-39],[-98,17,-31],[-105,6,-11],[-100,7,15],[-113,18,26],[-119,32,13]],
+            [[-83,13,1],[-91,2,7],[-108,-1,17],[-114,-17,34],[-100,-27,41],[-86,-21,39]],
+            [[-64,3,32],[-92,-13,35],[-94,-46,36],[-79,-59,38],[-82,-76,54],[-85,-71,65]],
+        ]:self.tendril(guide,1.57)
+
+        # Strays wrap the outside of the heavier crown and lift off in
+        # the wind. Sketch them separately from the clumps underneath.
+        for guide in [
+            [[32,74,-54],[52,108,-59],[67,115,-51],[84,99,-42],[102,96,-43],[108,103,-48]],
+            [[12,79,-13],[29,121,-42],[55,126,-38],[77,112,-56],[85,93,-65],[103,89,-67]],
+            [[-6,75,-22],[19,126,-42],[43,129,-22],[62,111,-15],[82,94,-36],[97,97,-43]],
+            [[13,84,-11],[-7,130,-26],[-25,129,-44],[-34,115,-61],[-53,107,-72],[-69,111,-56]],
+            [[19,78,-31],[8,129,-67],[-18,132,-66],[-34,131,-45],[-56,120,-35],[-60,106,-43]],
+            [[-16,82,2],[-40,120,-16],[-59,120,-42],[-73,93,-56],[-94,74,-45],[-98,88,-46]],
+            [[-48,70,8],[-73,94,2],[-89,90,-29],[-92,73,-43],[-106,65,-44],[-110,78,-48]],
+            [[29,63,-54],[61,84,-72],[85,72,-72],[98,49,-77],[115,53,-79],[119,69,-82]],
+            [[46,59,-45],[78,72,-56],[87,58,-69],[105,39,-76],[118,37,-73],[122,41,-66]],
+        ]:self.tendril(guide,.59)
+
     def windswept(self):
         # Free curls and asymmetric lengths traced from the portraits.
         if self.index==8:
-            self.spray([[7,77,-52],[-16,84,-87],[-23,55,-99],[-15,30,-111],
-                        [-15,18,-112],[-2,4,-115],[13,-1,-112]],8,3.9,3.5)
-            self.spray([[14,66,-65],[-6,77,-98],[2,53,-107],[3,32,-112],
-                        [20,19,-114],[34,22,-106]],6,2.6,4.2)
-            self.spray([[18,73,-57],[46,77,-91],[52,48,-102],[65,26,-101],
-                        [62,4,-111],[53,-13,-111],[64,-29,-99]],6,3.4,4.7)
-            self.spray([[27,72,-43],[52,80,-88],[70,48,-91],[78,17,-91],
-                        [71,-8,-88],[80,-20,-66]],5,2.8,4.3)
-            self.spray([[42,61,-44],[58,74,-73],[83,56,-82],[96,35,-78],
-                        [121,34,-72],[132,46,-65]],7,4.5,5.4)
-            self.spray([[21,81,-34],[37,94,-61],[64,75,-80],[97,63,-60],
-                        [114,77,-62],[126,72,-66]],6,3.9,5.3)
-            self.spray([[-31,81,-31],[-44,94,-53],[-72,75,-57],[-86,55,-35],
-                        [-101,52,-17],[-108,65,-14]],7,4.6,5.3)
-            self.spray([[-37,68,-34],[-57,76,-48],[-73,52,-48],[-88,29,-33],
-                        [-103,32,-19],[-101,45,-6]],6,4.1,4.9)
-            self.spray([[25,58,-69],[51,69,-94],[57,46,-108],[55,26,-106],
-                        [65,9,-104],[79,8,-95],[85,29,-78]],6,3.2,5.1)
-            self.spray([[45,63,-37],[77,79,-66],[91,62,-69],[91,42,-77],
-                        [98,29,-73],[118,26,-58],[135,32,-51]],7,3.5,5.3)
-            self.spray([[13,64,-59],[-9,79,-105],[-22,53,-119],[-13,37,-126],
-                        [-12,22,-121],[-3,8,-119],[8,3,-115]],5,4.2,4.1)
-            self.spray([[29,73,-61],[13,83,-97],[21,69,-122],[44,72,-103],
-                        [63,94,-78],[81,102,-54]],5,3.4,5.3)
-            self.spray([[24,75,-62],[17,98,-84],[-4,83,-102],[-31,66,-116],
-                        [-61,68,-102],[-72,82,-74]],4,3.6,5.1)
+            self.storm()
         if self.index==2:
+            # Ridoc. A loose, uneven curtain curves from the part over
+            # one eyebrow. The broad bend sits low on both sides.
+            for s in (-1,1):
+                for width,guide in [
+                    (13, [[35,52,-32],[50,76,-78],[80,60,-81],[94,41,-58],[92,20,-33],[99,20,-7],[105,35,3]]),
+                    (13, [[50,63,-22],[70,76,-62],[92,62,-42],[102,45,-23],[112,52,-7],[105,66,-11]]),
+                    (12, [[42,29,-26],[62,48,-55],[77,28,-62],[90,11,-53],[94,4,-32],[89,4,-10]]),
+                    (11, [[55,34,12],[78,43,-4],[95,29,0],[101,10,19],[99,1,35],[90,-13,43],[95,-26,32]]),
+                    (11, [[52,9,26],[78,16,31],[84,-3,29],[79,-20,42],[84,-44,45],[78,-61,55]]),
+                ]:
+                    points=V(guide,dtype=float)*[s,1,1]
+                    points[:,1]+=s*4.
+                    self.crest(points,width)
+                for guide in [
+                    [[7,74,-31],[29,101,-81],[53,95,-94],[79,66,-88],[101,57,-72],[107,67,-51]],
+                    [[35,62,-38],[64,77,-76],[91,53,-69],[100,23,-52],[115,17,-33],[113,31,-26]],
+                    [[53,42,-39],[75,53,-72],[81,25,-66],[93,5,-39],[89,-12,-26],[86,-20,-21]],
+                    [[50,46,-31],[81,62,-47],[104,55,-21],[116,37,-9],[110,21,5],[99,15,20]],
+                ]:self.tendril(V(guide)*[s,1,1],1.2)
+            for width,guide in [
+                (4.3,[[-12,66,-55],[-20,80,-101],[-16,51,-114],[-6,35,-118],[-13,15,-114],[-22,0,-110],[-18,-14,-106]]),
+                (4.5,[[-23,58,-58],[-31,70,-94],[-42,55,-106],[-45,35,-111],[-35,11,-107],[-39,-3,-98]]),
+                (6.5,[[7,54,-68],[25,75,-95],[39,59,-110],[36,35,-108],[44,20,-107],[60,19,-93],[69,29,-79]]),
+                (10,[[2,59,-61],[17,92,-98],[43,80,-103],[69,65,-91],[89,66,-75],[101,84,-51]]),
+                (9,[[-15,62,-63],[-17,91,-96],[-43,83,-98],[-67,67,-81],[-88,47,-75],[-92,32,-50]]),
+            ]:self.crest(guide,width)
+            self.tendril([[-8,63,-66],[-21,74,-93],[-14,53,-116],[0,28,-120],[-9,3,-114],[-16,-14,-104]],1.4)
+            self.tendril([[9,70,-49],[26,91,-97],[56,67,-105],[62,39,-107],[72,9,-88],[81,-9,-81]],1.1)
             self.spray([[-37,62,-57],[-29,66,-92],[-22,46,-109],[-11,26,-113],
                         [-11,9,-115],[-17,-5,-112],[-12,-16,-108]],7,2.6,2.8)
             self.spray([[24,78,-51],[34,88,-95],[23,56,-108],[39,26,-116],
@@ -1009,6 +1387,24 @@ class Groom:
             self.spray([[-32,64,-57],[-25,76,-94],[-15,47,-118],[-3,21,-123],
                         [-11,6,-121],[-5,-6,-114],[5,-12,-112]],6,1.99,3.1)
         if self.index==3:
+            # Sawyer. The fringe starts high on the off-centre part,
+            # drops at the far temple, then hooks back around the ear.
+            for width,guide in [
+                (13,[[-38,58,-49],[-21,95,-69],[16,92,-92],[48,85,-84],[71,90,-61],[84,78,-42]]),
+                ( 9,[[-26,58,-63],[-5,80,-99],[27,74,-107],[54,65,-94],[77,45,-78],[89,42,-48]]),
+                (10,[[-38,51,-47],[-53,78,-72],[-70,64,-74],[-80,41,-61],[-83,30,-37],[-98,43,-22]]),
+                ( 8,[[37,53,-46],[60,75,-66],[78,56,-69],[88,38,-52],[83,18,-45],[89,6,-35]]),
+                ( 5,[[8,61,-58],[33,75,-91],[47,62,-106],[42,43,-111],[37,24,-106],[45,4,-101]]),
+                ( 4,[[12,58,-62],[40,72,-89],[55,51,-94],[52,33,-99],[48,16,-96],[55,4,-88]]),
+            ]:self.crest(guide,width)
+            for guide in [
+                [[-33,68,-50],[-16,102,-72],[16,112,-84],[43,103,-92],[57,93,-99],[72,81,-87]],
+                [[-45,48,-35],[-51,81,-69],[-73,79,-71],[-86,61,-54],[-91,34,-36],[-97,30,-27]],
+                [[-21,69,-56],[-1,87,-98],[26,72,-111],[38,44,-112],[34,20,-109],[41,5,-100]],
+                [[23,48,-54],[53,66,-82],[76,52,-89],[84,28,-67],[92,17,-51],[93,4,-34]],
+                [[-26,68,-52],[-3,98,-83],[33,93,-106],[63,75,-94],[79,64,-89],[99,56,-51]],
+                [[7,76,-32],[31,103,-62],[58,101,-70],[76,83,-61],[82,60,-62],[90,52,-57]],
+            ]:self.tendril(guide,1.2)
             self.spray([[3,74,-48],[20,91,-94],[24,67,-106],[36,43,-109],
                         [45,24,-109],[43,10,-101]],6,3.4,3.1)
             self.spray([[28,75,-42],[52,89,-64],[64,65,-80],[66,39,-69],
@@ -1030,6 +1426,17 @@ class Groom:
             self.spray([[17,76,-31],[48,96,-49],[72,79,-65],[88,55,-62],
                         [90,33,-44],[81,23,-26],[79,11,-17]],7,4.2,5.1)
         if self.index==10:
+            # Honey-blond tips lift in different directions at the part.
+            for guide in [
+                [[-34,50,-60],[-46,71,-94],[-47,68,-99],[-38,59,-106],[-27,60,-113],[-25,71,-111],[-34,86,-98]],
+                [[-12,58,-59],[-9,70,-107],[12,62,-116],[35,71,-103],[41,94,-92],[24,103,-96],[17,97,-101]],
+                [[-19,74,-57],[-1,93,-96],[15,101,-91],[39,86,-102],[49,75,-104],[65,73,-96]],
+                [[-3,66,-53],[28,83,-94],[43,69,-108],[37,44,-108],[52,22,-101],[50,7,-96]],
+                [[24,64,-47],[39,84,-97],[61,71,-94],[69,55,-88],[81,44,-74],[90,52,-67]],
+                [[-31,64,-57],[-49,77,-81],[-66,65,-86],[-72,50,-64],[-86,56,-49],[-84,71,-53]],
+                [[-15,72,-52],[-7,96,-97],[-22,80,-114],[-39,75,-107],[-59,84,-91],[-72,91,-76]],
+                [[20,60,-44],[22,89,-87],[53,105,-75],[64,97,-82],[71,85,-84],[80,81,-82]],
+            ]:self.tendril(guide,.94,count=1,color=tint('b68d61'))
             self.spray([[12,74,-48],[16,86,-86],[42,58,-88],[52,49,-91],
                         [47,29,-90],[52,23,-83]],5,2.7,6.7)
             self.spray([[7,71,-54],[18,83,-85],[34,62,-99],[27,49,-103],
@@ -1163,7 +1570,8 @@ class Groom:
                 [[0,69,-69],[22,78,-98],[47,57,-103],[65,40,-97],[74,52,-78]]]
         }[self.index]
         for j,guide in enumerate(guides):
-            if j<4:self.tuft(guide,10.1,5.3,6,20)
+            if self.index==8:self.tuft(guide,8.,5.3 if j<5 else 1.9,4,15,1)
+            elif j<4:self.tuft(guide,10.1,5.3,6,20)
             elif j==4:self.tuft(guide,8.3,5.,5,19)
             else:self.tuft(guide,5.8,3.1,4,21,4)
 
@@ -1228,11 +1636,20 @@ class Groom:
                 pos=lift*(np.sin(t*PI*.88)+.28*np.sin(8*t+k)*t)
                 p+=n*(pos-.003*(1-t)**2)[:,None]
                 p+=side*(.0044*np.sin(t*5+1.24*k))[:,None]
-                p[:,1]-=.013*np.cos(a*3)*t**3
+                p[:,1]-=.009*np.cos(a*3)*t**3
                 color=self.color*rng.uniform(.88,1.89)
                 w=rng.uniform(.0018,.0049)*(1-.74*t)
                 self.veil(p,n,w,.35*w,color,chart=2,rows=2)
                 self.strand(p+side*.0012+n*.0024,n,.00053,color)
+            for guide in [
+                [[26,38,-57],[39,67,-80],[34,67,-93],[20,49,-102],[11,44,-102],[1,48,-105]],
+                [[-13,52,-55],[-21,76,-85],[-22,61,-101],[-14,47,-105],[-15,40,-101],[-20,33,-99]],
+                [[-28,57,-48],[-42,70,-77],[-42,66,-91],[-48,49,-93],[-44,39,-88],[-41,39,-90]],
+                [[-23,59,-46],[-6,72,-88],[12,63,-97],[18,53,-103],[16,44,-100],[8,39,-105]],
+                [[10,51,-70],[12,76,-85],[29,70,-97],[40,68,-102],[51,83,-85],[49,91,-70]],
+                [[34,57,-44],[52,72,-72],[48,76,-82],[37,65,-98],[21,59,-104],[10,62,-107]],
+                [[-21,68,-53],[-14,77,-86],[-23,88,-89],[-36,74,-91],[-41,61,-93],[-31,52,-96]],
+            ]:self.tendril(guide,.71,count=1,color=tint('af8962'))
         if self.index==5:
             # Dain's brown front curls run low across a tapered temple.
             self.spray([[-17,63,-61],[-20,68,-85],[-17,54,-101],[-6,38,-101],
@@ -1248,6 +1665,16 @@ class Groom:
                         [15,40,-109],[6,37,-105],[-1,45,-105]],8,4.2,4.7)
             self.spray([[9,73,-44],[8,89,-80],[-15,74,-108],[-27,59,-106],
                         [-18,50,-109],[-7,56,-109],[-11,66,-108]],7,4.3,4.1)
+            for guide in [
+                [[17,64,-48],[14,79,-90],[36,73,-103],[41,56,-103],[31,42,-106],[18,47,-113],[17,59,-108]],
+                [[-7,62,-57],[-25,72,-100],[-23,58,-107],[-15,43,-110],[1,42,-110],[3,54,-108],[-9,60,-111]],
+                [[-19,63,-55],[-43,69,-91],[-51,55,-92],[-40,39,-101],[-24,40,-107],[-22,55,-110]],
+                [[37,57,-43],[61,66,-82],[60,54,-93],[51,43,-93],[41,41,-100],[36,49,-95]],
+                [[-20,77,-35],[-8,95,-67],[11,101,-74],[26,84,-87],[14,73,-102],[-4,74,-111]],
+            ]:
+                guide=V(guide)+[0,7,0]
+                self.crest(guide,5.4,.51)
+                self.tendril(guide,.92)
         if self.index==9:
             # Garrick's part runs diagonally over one eyebrow.
             self.spray([[8,65,-60],[31,70,-86],[45,54,-94],[45,35,-100],
@@ -1262,6 +1689,15 @@ class Groom:
                         [46,41,-105],[30,41,-111],[26,55,-110]],7,4.2,6.1)
             self.spray([[-16,69,-57],[-27,85,-77],[-19,71,-105],[6,65,-111],
                         [26,53,-108],[23,35,-112],[8,31,-113]],6,3.9,5.9)
+            for guide in [
+                [[-17,68,-60],[-15,77,-95],[4,76,-105],[23,54,-106],[18,40,-108],[4,39,-111],[-2,47,-105]],
+                [[13,59,-59],[30,69,-89],[45,64,-98],[49,44,-92],[39,36,-100],[33,31,-103],[33,22,-101]],
+                [[-19,58,-66],[-35,68,-91],[-51,55,-89],[-50,42,-89],[-37,38,-97],[-35,47,-99]],
+                [[-34,60,-41],[-51,71,-75],[-69,66,-71],[-70,45,-69],[-77,39,-63],[-79,49,-67]],
+                [[23,66,-37],[50,82,-79],[68,66,-74],[65,45,-78],[75,29,-57],[84,29,-51]],
+            ]:
+                self.crest(guide,5.7,.48)
+                self.tendril(guide,1.10)
         if self.index in (5,9):
             rng=self.pattern
             for s in (-1,1):
@@ -1318,6 +1754,22 @@ class Groom:
                           [104,56,-24],[86,67,-22],[84,54,-31]])*[s,1,1],6,4.4,4.5)
             self.spray(V([[62,41,-7],[82,11,-33],[99,6,-24],[108,8,-4],
                           [108,24,24],[94,32,20],[93,18,-1]])*[s,1,1],6,4.3,5.1)
+
+        # The foremost curl falls diagonally to the right brow. Vary the
+        # ends and tilt of neighbouring curls so they read individually.
+        for width,guide in [
+            (6.5,[[2,59,-52],[23,81,-94],[38,66,-112],[18,51,-116],[26,29,-114],[40,26,-109],[43,38,-101],[35,40,-102]]),
+            (5.6,[[-26,56,-59],[-48,65,-99],[-54,51,-113],[-36,33,-111],[-26,20,-113],[-38,12,-108],[-48,18,-103]]),
+            (6,[[-13,75,-46],[-20,88,-96],[-1,78,-115],[1,58,-120],[-9,47,-117],[-18,52,-111],[-19,63,-108]]),
+        ]:self.crest(guide,width)
+        for s in (-1,1):
+            for guide in [
+                [[46,44,-39],[74,49,-74],[95,24,-54],[100,9,-29],[96,11,-14],[85,24,-14],[89,30,-24]],
+                [[45,20,15],[76,11,22],[94,-6,16],[84,-28,22],[88,-42,40],[98,-30,41],[90,-22,30]],
+                [[41,43,-29],[79,65,-41],[107,54,-27],[112,34,-32],[105,23,-44],[92,28,-46],[95,39,-36]],
+                [[50,56,-22],[79,90,-47],[105,82,-40],[105,65,-47],[93,54,-63],[107,43,-53],[115,53,-39]],
+                [[21,57,-41],[49,99,-84],[50,108,-93],[32,112,-97],[29,91,-112],[48,83,-112],[65,91,-97]],
+            ]:self.tendril(V(guide)*[s,1,1],1.37)
 
     def forelocks(self,shape,radius):
         rng=self.rng

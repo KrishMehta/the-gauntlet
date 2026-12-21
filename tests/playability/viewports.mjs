@@ -43,6 +43,7 @@ try{
     await check('riders',controls+',.picker .primary,.change-view',save)
     await trigger('model')
     await check('riders',controls+',.picker .primary,.change-view,.turn-help',save)
+    assert.ok(await page.locator('.turn-help .zoom-hint').isVisible(),'Zoom hint on '+width+'x'+height)
     await trigger('rider-10')
     assert.equal(await page.locator('#honor').textContent(),"It's been my honor")
     assert.equal(await page.locator('[data-act=choose]').isDisabled(),true)

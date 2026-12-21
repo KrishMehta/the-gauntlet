@@ -34,12 +34,20 @@
   [data-input=keys] .turn-help .zoom-hint::after{content:'Click to zoom';font-size:clamp(11px,3.45vw,16px)}
 }
 @media (max-height:500px) and (orientation:landscape){
-  .model.ready .turn-help{font-size:12px;left:24%}
-  .zoom-hint{display:none}
+  .model.ready .turn-help{font-size:12px;left:20%}
+  [data-input=keys] .zoom-hint::after{font-size:12px}
+}
+@media (max-width:700px) and (orientation:landscape){
+  .model.ready .turn-help{left:19%;line-height:1.07}
+  .turn-help .zoom-hint{display:block;font-size:0}
+  .turn-help .zoom-hint::after{content:'Tap to zoom';font-size:12px}
+  [data-input=keys] .turn-help .zoom-hint::after{content:'Click to zoom';font-size:12px}
 }
 .model #rider-view{cursor:grab}
 .model #rider-view:active{cursor:grabbing}
-.picker.folio{left:max(5.5vw,env(safe-area-inset-left));top:0;height:100%;width:min(42vw,88dvh,950px);
+/* A transform on the picker would anchor the fixed Back button to
+   this column until the entrance transition ends. Fade it in place. */
+.picker.folio{animation-name:unveil;left:max(5.5vw,env(safe-area-inset-left));top:0;height:100%;width:min(42vw,88dvh,950px);
   align-items:center;justify-content:center;text-align:center;pointer-events:none}
 .picker button,.picker .pips{pointer-events:auto}
 .picker header{width:100%;margin-bottom:4.1dvh}
