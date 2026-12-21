@@ -55,7 +55,7 @@ In a separate Chrome run, each input profile caught the starting rope and then d
 | Controls | Presentation running time | Presentation total | Time Trial total |
 | --- | ---: | ---: | ---: |
 | Keyboard | 00:02.55 | 00:32.55 | 00:42.58 |
-| Controller samples | 00:02.60 | 00:32.60 | 00:42.63 |
+| Controller samples | 00:02.60 | 00:32.60 | 00:42.64 |
 | Emulated touch | 00:02.65 | 00:32.65 | 00:42.68 |
 
 ## Timing and recovery
