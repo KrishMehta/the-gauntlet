@@ -1,0 +1,72 @@
+{
+  "core": {
+    "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/",
+    "sha256": {
+      "3dobjs/base.obj": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c",
+      "eyes/high-poly/high-poly.mhclo": "b183cfe37120ab726f9b3f2ea6cd3a64c44ce7b4bd91a77c841cf70c04f83a0d",
+      "eyes/high-poly/high-poly.obj": "da2493215b708a344c33dc72f2a9a5b8fa985dcc5a70ad3b208995cf871da8e1",
+      "rigs/default.mhskel": "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24",
+      "rigs/default_weights.mhw": "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625",
+      "targets/chin/chin-height-decr.target": "acf83b5b7f2d6665f19d0d91205472878c23ab78b3f43d48420f75afe8e82818",
+      "targets/chin/chin-prominent-incr.target": "d2493ca5f69aabeb8557d77a56c49cfcf2062ff90c0cad03073d87990d11448b",
+      "targets/chin/chin-width-incr.target": "deef506bfe1883d9d4c38667332c9970785226566efbae4724fd3d60c02efcf4",
+      "targets/eyebrows/eyebrows-angle-up.target": "a4b1ff8c5cd7df8d08bba55ccc5de773c120719c7f6c4791e78ade3651f1c2aa",
+      "targets/eyebrows/eyebrows-trans-down.target": "38f7de378d535d51f2e50dc2568121a8769445f9a62423bd0a5e688c47ea3225",
+      "targets/head/head-age-incr.target": "ff677345bd81e3f439bdf75496bbee620ca3c3f029955a546837afd283abf73a",
+      "targets/head/head-diamond.target": "7072c718c8476ca38d6758fb7531fd945612d51acdca6555da8a8f770284c41d",
+      "targets/head/head-fat-decr.target": "00473b6069f9cf6c05a2f1fd0c0bae20bb4ec45e9552bb5695f1d1533f3cc119",
+      "targets/head/head-oval.target": "a17cd3a600588a344babe520fbd4d4edcb096db3328051fe692dfb997a1a678d",
+      "targets/head/head-square.target": "001d0d135d964daf4ad99ba46a0f77c5bc2378f04e53c2b5a20242ab19cbf265",
+      "targets/macrodetails/african-female-young.target": "92d61eeb3c164b421fd5a7c3537ee45e7e1a51de4d49bf312e19c3df2be1d8fc",
+      "targets/macrodetails/african-male-young.target": "894abc1fbb3d28543a51fef16f89d5d4bdf9aa2e1534413339811a3d47818b7d",
+      "targets/macrodetails/asian-female-young.target": "095fe79694fa19e1fe98d93009ec116199bd524e081c640351a10eccf2cca1eb",
+      "targets/macrodetails/asian-male-young.target": "ed2e8c191cb6b87b4a2d97c80486acb2604fa549316c7aa2a738a5d5a14334dc",
+      "targets/macrodetails/caucasian-female-young.target": "118379f6e8ba9266247fdb8788a20e1df40a239f97ced0b9905bcbcc74f6e820",
+      "targets/macrodetails/caucasian-male-young.target": "70e228ba7164737dae664454394536fc5935fa48d333c1a97d77e2dc6eacc5f5",
+      "targets/macrodetails/universal-female-young-maxmuscle-averageweight.target": "2e56b09b44a8497b927585447fdaac5ea7293521d1f3a3df1059495873c53f4e",
+      "targets/macrodetails/universal-male-young-maxmuscle-averageweight.target": "c171ff9cc95e96273beb3e3b1969a01988c2d4982ebc6fe04bf81cf72ee3b295",
+      "targets/mouth/mouth-angles-up.target": "8ddc2f53f4264742f4e10ddafd128e059e09c6a4268a2722e9495bad0f274898",
+      "targets/mouth/mouth-scale-horiz-incr.target": "ccfc39cca249883ebc46af6f2c96c4130df13a67ebce30a2550af17a48637770",
+      "targets/mouth/mouth-upperlip-volume-incr.target": "b124cbd9b9be318264f61a143da603b42e0357ed92b4b6afd1b31a83daaf8568",
+      "targets/nose/nose-hump-incr.target": "87f167e76cc908e8f28fed8623cf55e737f59499e8338cfe78f5d635382a5191",
+      "targets/nose/nose-point-down.target": "decda7e7827d53f0906663d10ff6ee0173d501b8f3bf30dda3540e4465fa6021",
+      "targets/nose/nose-point-up.target": "c8d556af4cc6fe5fbf340b1950156fffad3835524a191b47074466f244a92047",
+      "targets/nose/nose-scale-depth-incr.target": "6bb03c3065e048d6e9abbcfa58961bfbe1753a307be0d3de477cac6aeaf5f750",
+      "targets/nose/nose-scale-horiz-decr.target": "1227e6f513d202585e40045fe4234778597bb591ac492e7f9313347cd9a9f2ec"
+    }
+  },
+  "system": {
+    "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "sha256": {
+      "eyebrows/eyebrow001/eyebrow001.mhclo": "54c8892c2ba577f4152d779ce1f20f7cd323beb8cbd9cb701796165c221b4f5b",
+      "eyebrows/eyebrow001/eyebrow001.obj": "88b13146395133f3901715e11706cdfd293e5d6087ad7c5e01efe1485a26b513",
+      "eyebrows/eyebrow001/eyebrow001.png": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "eyebrows/eyebrow005/eyebrow005.mhclo": "84e8aa146f1c7a2985d024bb741f43323c65c2970b4bb86491d8e6a7b0daaeef",
+      "eyebrows/eyebrow005/eyebrow005.obj": "c89d4d0b6f89a6bdf5a33c5e3ed22414046d2465e37ba9ecd2d75613dcb74e63",
+      "eyebrows/eyebrow005/eyebrow005.png": "7258dd3cf12413289ac814f81ab6b6afa00827f7cbd5deda80743308dd8c0389",
+      "eyelashes/eyelashes03/eyelashes03.mhclo": "d98e0c9b8c7df400fe850952fd7c8471eceeb5814ded4fece8bcceac8e55b2ec",
+      "eyelashes/eyelashes03/eyelashes03.obj": "d1073c69e962e3b2524158d4b5e7026c85e4d181206d4d331dfbe2d2d16ac160",
+      "eyelashes/eyelashes03/eyelashes03.png": "3bae1d182039b695d5012b0d463bdc6a7c6e6669c7e0cf2eadef35aec4023ec5",
+      "skins/young_african_female/young_darkskinned_female_diffuse.png": "96aa4a96b247fc90d371587bb88e6ae3bfc77e83f5126f17e6bbb713aa200470",
+      "skins/young_african_male/young_darkskinned_male_diffuse.png": "e3f0dbb634e4c68561338f0087f7a122444e84ec56df102212f1222aa12e4d50",
+      "skins/young_asian_female/young_lightskinned_female_diffuse3.png": "1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde",
+      "skins/young_asian_male/young_lightskinned_male_diffuse3.png": "f50016a5507fc687dc8df06599c8ea48de950cd185de33a71cafc1319ddab4d5",
+      "skins/young_caucasian_female/young_lightskinned_female_diffuse.png": "b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc",
+      "skins/young_caucasian_male/young_lightskinned_male_diffuse.png": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963"
+    }
+  },
+  "faceunits": {
+    "url": "https://files.makehumancommunity.org/functional/faceunits01.zip",
+    "sha256": {
+      "targets/faceunits/browDownLeft.target": "095b8e45fc918aa17f845ea6490561644e10d83d3a5aa42790488a6806b2ccf1",
+      "targets/faceunits/browDownRight.target": "f092d3c8446b9e1bdf523b039465796e629b6cf9e20ac3f8fb853f98e890f105",
+      "targets/faceunits/eyeBlinkLeft.target": "53d35e0a8357140d4e37277a674f211bdaf97be011b61cfcdff618f0bfea0ec8",
+      "targets/faceunits/eyeBlinkRight.target": "00d159a70fad650b336eb6f739a1a6a47f916da4331ef9848fb0eef989ca5cc5",
+      "targets/faceunits/eyeSquintLeft.target": "4f7298dec327d91f53fe9525bf07ef17cf02776c4228da8baaef4b19079fd311",
+      "targets/faceunits/eyeSquintRight.target": "f8563d6a34269f97110b1b0513b79bf98153125a7d179135f1ef206d0b0f2504",
+      "targets/faceunits/jawOpen.target": "2439e703e434f999b58a1d26cffdb6b2fd5f30941b8ff19cac70b75392d4de6f",
+      "targets/faceunits/mouthSmileLeft.target": "11cabf2fa6f9664c4d0b9f8f0cadaf4b2a1a9625b72c7593262465ce8d4cb9a2",
+      "targets/faceunits/mouthSmileRight.target": "70578981892db13c02512455583c2f9743683d5c571c1e2624b09638cf37bedd"
+    }
+  }
+}

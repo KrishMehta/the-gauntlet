@@ -1,0 +1,185 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { TieredTextures } from '../textures'
+import { Motion } from './motion'
+import { presets, type RiderPose } from './pose'
+export { presets, type RiderPose, type RiderState, type Contact } from './pose'
+
+export interface Rider {
+  /** Position at the soles. Rotate about Y, with zero facing along -Z. */
+  group: THREE.Group
+  /** Normalized gait cycle. Left heel contact is 0, right heel contact is .5. */
+  readonly stridePhase: number
+  update(dt: number, pose?: RiderPose): void
+  /** Hero only. Preserve the portrait and material maps, reduce the costume geometry. */
+  setLowCostume(enabled: boolean): Promise<void>
+  setGhost(enabled: boolean): void
+  dispose(): void
+}
+
+const library = new Map<string, Promise<THREE.Group>>()
+const textures = new Map<string, THREE.Texture>()
+const leather = new TieredTextures(2, url => url.replace(/hide(-[nr])?\.webp$/, 'hide$1-low.webp'), true)
+const manager = new THREE.LoadingManager().addHandler(/^hide(?:-[nr])?(?:-low)?\.webp$/, leather)
+const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder)
+const path = import.meta.env.BASE_URL + 'rider/'
+
+export function setRiderTextureQuality(quality: number) {
+  leather.setQuality(quality)
+}
+
+function asset(name: string): Promise<THREE.Group> {
+  let promise = library.get(name)
+  if (!promise) {
+    promise = loader.loadAsync(path + name + '.glb').then(({ scene }) => {
+      scene.traverse(node => {
+        if (!(node instanceof THREE.SkinnedMesh)) return
+        const material = node.material as THREE.MeshStandardMaterial
+        // The two cuts use one atlas and the six portraits share several
+        // charts. GLTFLoader's cache ends at each file, so intern these
+        // textures across files before the renderer allocates GPU storage.
+        for (const channel of ['map', 'normalMap', 'roughnessMap', 'metalnessMap'] as const) {
+          const texture = material[channel]
+          if (!texture?.name) continue
+          const key = texture.name + '|' + texture.colorSpace
+          const shared = textures.get(key)
+          if (shared) material[channel] = shared
+          else textures.set(key, texture)
+        }
+        if (node.name === 'Brow' || node.name === 'Lashes') {
+          material.alphaTest = .025
+          material.transparent = true
+          material.depthWrite = false
+          material.forceSinglePass = true
+          material.opacity = node.name === 'Brow' ? .93 : .82
+        }
+        if (material.map) material.map.anisotropy = 4
+        if (material.normalMap) material.normalMap.anisotropy = 2
+        material.shadowSide = THREE.FrontSide
+      })
+      return scene
+    }).catch(error => {
+      library.delete(name)
+      throw error
+    })
+    library.set(name, promise)
+  }
+  return promise
+}
+
+const echo = new THREE.MeshStandardMaterial({
+  color: 0x9ecace, emissive: 0x417f87, emissiveIntensity: .78,
+  transparent: true, opacity: .235, roughness: .75, depthWrite: false,
+})
+echo.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float rim = pow(1.0 - min(1.0, abs(dot(normal, normalize(vViewPosition)))), 2.2);
+    outgoingLight += vec3(0.49, 0.92, 1.06) * rim;
+    diffuseColor.a += rim * 0.49;
+    #include <opaque_fragment>
+  `)
+}
+// A depth-only pass keeps overlapping straps, hair cards and the tunic
+// from accumulating multiple layers of opacity on a single silhouette.
+const silhouette = new THREE.MeshBasicMaterial({colorWrite:false,transparent:true})
+
+export async function createRider(preset = 0, background = false): Promise<Rider> {
+  const index = Number.isInteger(preset) && presets[preset] ? preset : 0
+  const lod = background ? '-low' : ''
+  const [uniform, head] = await Promise.all([
+    asset('uniform-' + presets[index].body + lod), asset('head-' + index + lod)
+  ])
+  const group = clone(uniform) as THREE.Group
+  group.name = presets[index].name
+  const primary = group.getObjectByName('Uniform') as THREE.SkinnedMesh
+  const skeleton = primary.skeleton
+  // All costume pieces and the portrait share a single skeleton. Geometry,
+  // textures and materials are shared with the other cadets and the ghost.
+  head.traverse(node => {
+    if (!(node instanceof THREE.SkinnedMesh)) return
+    const mesh = node.clone()
+    mesh.bind(skeleton, node.bindMatrix)
+    group.add(mesh)
+  })
+  const parts: THREE.SkinnedMesh[] = []
+  group.traverse(node => {
+    if (!(node instanceof THREE.SkinnedMesh)) return
+    if (node.skeleton !== skeleton) node.bind(skeleton, node.bindMatrix)
+    node.castShadow = !background && !['Brow', 'Lashes', 'Eyes'].includes(node.name)
+    node.receiveShadow = true
+    node.frustumCulled = true
+    node.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.52)
+    parts.push(node)
+  })
+  const materials = parts.map(p => p.material)
+  const originals = parts.map(p => p.geometry)
+  let costumeVersion = 0
+  const masks: THREE.SkinnedMesh[] = []
+  const held = group.getObjectByName('HeldBlade')
+  const sheath = group.getObjectByName('StowedGrip')
+  const motion = new Motion(group, skeleton, parts, index)
+  let ghost = false
+  function update(dt: number, pose: RiderPose = {}) {
+    if (held) held.visible = pose.state === 'dagger'
+    if (sheath) sheath.visible = pose.state !== 'dagger'
+    if (ghost) masks.forEach((mask,i)=>{mask.visible=parts[i].visible})
+    motion.update(Math.max(0, Math.min(.10, dt)), pose)
+  }
+  update(0)
+  return {
+    group,
+    get stridePhase() { return motion.stridePhase },
+    update,
+    async setLowCostume(enabled) {
+      if (background) return
+      const version = ++costumeVersion
+      let reduced: THREE.Group | undefined
+      if (enabled) {
+        // A lost connection should never remove the already playable hero.
+        try { reduced = await asset('uniform-' + presets[index].body + '-low') }
+        catch { return }
+      }
+      if (version !== costumeVersion) return
+      // Both levels have identical skin indices, inverse bind matrices and
+      // atlas coordinates. Keep every live bone and facial morph untouched.
+      parts.forEach((mesh, i) => {
+        if (!['Uniform','StowedGrip','HeldBlade'].includes(mesh.name)) return
+        const alternate = reduced?.getObjectByName(mesh.name) as THREE.SkinnedMesh | undefined
+        mesh.geometry = alternate?.geometry ?? originals[i]
+        if (masks[i]) masks[i].geometry = mesh.geometry
+      })
+    },
+    setGhost(enabled) {
+      if (enabled === ghost) return
+      ghost = enabled
+      parts.forEach((p, i) => {
+        if (enabled) {
+          const mask = p.clone()
+          mask.name = 'EchoDepth' + i
+          mask.material = silhouette
+          mask.morphTargetInfluences = p.morphTargetInfluences
+          mask.castShadow = mask.receiveShadow = false
+          mask.renderOrder = -12
+          group.add(mask)
+          masks.push(mask)
+        }
+        p.renderOrder = enabled ? -11 : 0
+        p.material = enabled ? echo : materials[i]
+        p.castShadow = !enabled && !background && !['Brow', 'Lashes', 'Eyes'].includes(p.name)
+        p.receiveShadow = !enabled
+      })
+      if (!enabled) {
+        for (const mask of masks) mask.removeFromParent()
+        masks.length = 0
+      }
+    },
+    dispose() {
+      ++costumeVersion
+      group.removeFromParent()
+      skeleton.dispose()
+      group.clear()
+    },
+  }
+}

@@ -1,0 +1,81 @@
+import XCTest
+
+@MainActor
+final class Climb: XCTestCase {
+    func record(_ name: String) {
+        let image = XCUIScreen.main.screenshot()
+        let a = XCTAttachment(screenshot:image)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+    func testClimb() throws {
+        continueAfterFailure = false
+        let safari = XCUIApplication(bundleIdentifier:"com.apple.mobilesafari")
+        let url = try XCTUnwrap(URL(string: try XCTUnwrap(ProcessInfo.processInfo.environment["MOUNTAIN_URL"])))
+        XCUIDevice.shared.system.open(url)
+        sleep(2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let web = safari.webViews.firstMatch
+        let button: (String)->XCUIElement = { name in web.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@",name)).firstMatch }
+        let begin = button("Begin")
+        guard begin.waitForExistence(timeout:35) else {
+           record("problem")
+           print("The game did not expose its Begin button")
+           XCTFail("Did not enter the title screen")
+           return
+        }
+        sleep(1)
+        record("menu")
+        for item in ["Begin","Practice","Presentation Day","Time Trial","How to Play","Settings","Credits","Change rider"] {
+            XCTAssertTrue(button(item).exists,item)
+        }
+        if url.path == "/benchmark" && url.host == "127.0.0.1" {
+            let present = button("Presentation Day")
+            let target = safari.windows.firstMatch.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0))
+            target.withOffset(CGVector(dx:present.frame.midX,dy:present.frame.midY)).tap()
+            XCTAssertTrue(button("Pause").waitForExistence(timeout:5))
+            sleep(28)
+            record("ascent")
+            sleep(41)
+            record("summit")
+            XCTAssertTrue(button("Run again").waitForExistence(timeout:7))
+            return
+        }
+        let area=safari.windows.firstMatch
+        let origin=area.coordinate(withNormalizedOffset:CGVector(dx:0,dy:0))
+        let practice=button("Practice").frame
+        // In landscape, Safari includes offscreen decoration in the first
+        // button's accessibility frame. The next row has the correct height.
+        origin.withOffset(CGVector(dx:129,dy:practice.midY - practice.height)).tap()
+        let sprint=button("Sprint")
+        XCTAssertTrue(sprint.waitForExistence(timeout:6))
+        sleep(1)
+        record("course")
+        origin.withOffset(CGVector(dx:sprint.frame.midX,dy:sprint.frame.midY)).tap()
+        let grid = web.coordinate(withNormalizedOffset: CGVector(dx:0.216,dy:0.75))
+        grid.press(forDuration:0.10,thenDragTo:grid.withOffset(CGVector(dx:0,dy:-72)),withVelocity:.fast,thenHoldForDuration:1.5)
+        record("moved")
+        let pause=button("Pause")
+        XCTAssertTrue(pause.exists)
+        origin.withOffset(CGVector(dx:pause.frame.midX,dy:pause.frame.midY)).tap()
+        XCTAssertTrue(button("Resume").waitForExistence(timeout:5))
+        record("pause")
+        XCTAssertTrue(web.staticTexts.allElementsBoundByIndex.contains{$0.label.contains("Granite Pillars")})
+        let settings = button("Settings")
+        origin.withOffset(CGVector(dx:settings.frame.midX,dy:settings.frame.midY)).tap()
+        let back = button("Back")
+        XCTAssertTrue(back.waitForExistence(timeout:6))
+        record("settings")
+        origin.withOffset(CGVector(dx:back.frame.midX,dy:back.frame.midY)).tap()
+        let retry = button("Retry checkpoint")
+        XCTAssertTrue(retry.waitForExistence(timeout:6))
+        origin.withOffset(CGVector(dx:retry.frame.midX,dy:retry.frame.midY)).tap()
+        let jump = button("Jump or release")
+        XCTAssertTrue(jump.waitForExistence(timeout:6))
+        origin.withOffset(CGVector(dx:jump.frame.midX,dy:jump.frame.midY)).tap()
+        record("leap")
+        print("PASS mobile Safari, rotation, practice, sprint, joystick, granite checkpoint, pause, settings, retry and jump")
+    }
+}

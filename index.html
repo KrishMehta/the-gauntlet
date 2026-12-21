@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="googlebot" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#0b0d10">
+  <title>THE GAUNTLET</title>
+  <link rel="icon" type="image/svg+xml" href="%BASE_URL%mark.svg">
+  <style>html,body{background:#090b0d;margin:0;height:100%;color:#ead9ba}#loader{position:fixed;inset:0;display:grid;place-items:center;z-index:99}#loader section{text-align:center}</style>
+</head>
+<body>
+  <canvas id="vista" aria-label="The Gauntlet, a mountain obstacle course"></canvas>
+  <div id="grade" aria-hidden="true"></div>
+  <main id="screen" aria-label="The Gauntlet"></main>
+  <div id="hud" hidden>
+    <div id="course-label"><span class="sigil" id="roman">I</span><span><small id="flight">Ascent I</small><b id="obstacle">Rotating Log</b></span></div>
+    <div id="time"><span id="timer">00:00.00</span><small id="penalty"></small><div id="splits"></div></div>
+    <div id="notice" role="status"></div>
+    <div id="banter" aria-live="polite"></div>
+    <div id="gauges"><div id="lungs"><small>Stamina</small><div><i></i></div></div><div id="hands"><small>Grip</small><div><i></i></div></div></div>
+    <div id="balance"><div><i></i></div></div>
+    <div id="hint"></div>
+    <div id="controls"></div>
+    <div id="touchpad"></div>
+    <div id="rotate">Turn your device sideways for a wider view</div>
+  </div>
+  <div id="letterbox" aria-hidden="true"></div>
+  <div id="loader"><section>
+    <div id="seal"></div>
+    <div class="load-title">The Gauntlet</div>
+    <div class="load-line"><i id="progress"></i></div>
+    <div id="load-state">Entering the pass</div>
+  </section></div>
+  <noscript>Enable JavaScript and WebGL to play The Gauntlet.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>

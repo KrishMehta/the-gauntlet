@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.work/
+.vercel/
+.*.local
+.env*
+*.pem
+*.key
+.DS_Store
+__pycache__/
+*.pyc
+.cache/
+
+showcase/

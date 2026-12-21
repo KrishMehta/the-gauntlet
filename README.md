@@ -1,0 +1,72 @@
+# The Gauntlet
+
+[Play The Gauntlet](https://krishvmehta.com/fourth-wing)
+
+A third-person climbing game set on the walls of an alpine academy. Follow the cliff up five ascents, from a rotating log over the valley to a near-vertical timber wall at the summit. Alpine terrain adapted from swissALTI3D, ©swisstopo.
+
+## Your first run
+
+Choose **Begin** for untimed practice. The first platform gives you time to look up the wall. The clock starts with your first movement. Pick a rider from the bottom right of the title scene, and open **How to Play** for controls and the course guide.
+
+| Action | Keyboard or mouse | Standard gamepad | Touch in landscape |
+| --- | --- | --- | --- |
+| Move | W A S D or arrow keys | Left stick | Drag on the left |
+| Look around | Click to capture, or drag | Right stick | Swipe the right side |
+| Sprint | Shift | RT | Toggle Sprint |
+| Jump or release | Space | A | Jump |
+| Grab | Hold E | X or RB | Toggle Hand |
+| Plant a dagger | Q | Y | Dagger at the ramp |
+| Crouch or let go | Ctrl | B | Down |
+| Face the course | C | R3 | Target |
+| Retry a checkpoint | R | View | Pause, then Retry |
+| Pause | Esc | Menu | Pause |
+
+- **Practice** saves a checkpoint at each of nine obstacle starts. Return to an unlocked start from the Practice menu. There is no time limit. Only a start from the beginning qualifies for a full-course best.
+- **Presentation Day** gives you one attempt. Catching a rescue rope saves the run and adds 30 seconds. An uncaught fall ends the attempt.
+- **Time Trial** displays cumulative splits, differences from your best and an optional ghost. A retry or uncaught fall adds ten seconds. The same rope penalty applies.
+
+On the first log, sprint and correct a roll with a short tap. Slow to a normal run on the far side. Jump a stride before the edge and tap Jump as you land, or release forward on contact to steady yourself. At the wheel, watch the opening from the gold line.
+
+On the spheres and bars, hold Grab, push forward, release into the upswing and keep Grab active for the next handhold. Sprint across the seven posts. Brace between the chimney walls and alternate left and right while holding forward, or tap Jump to climb. The side rope offers a second route. Take a run-up for the last wall. Jump near the gold band and catch the lip, or plant a blade to recover height.
+
+## Local build
+
+Use Node 24 and npm. The game assets are in this repository. No development server or third-party asset host is needed in production.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the development route](http://127.0.0.1:5173/fourth-wing/). The game needs WebGL 2 and hardware acceleration. Sound starts after a browser-permitted interaction. Progress, settings and scores use the current origin's local storage under `gauntlet.v1` and `gauntlet.v1.echo`. A blocked store falls back to memory. No account, app server or service worker is used.
+
+```sh
+npm test
+npm run test:assets
+npm run build
+npm run preview
+```
+
+The preview build in `dist/` expects a base of `/fourth-wing/`. [The production procedure](deploy/README.md) builds the canonical extensionless page separately with the asset base `/assets/fourth-wing/`. The original site's pages load none of these files. The direct URL is unlisted and publicly accessible.
+
+## How the game works
+
+| Source | Responsibility |
+| --- | --- |
+| [Simulation](src/sim/game.ts) and [course](src/sim/course.ts) | Fixed 120 Hz movement, acceleration, traction, jumping, timed obstacles, ledge contact, moving surfaces and rescue lines |
+| [Pendulums](src/sim/swing.ts) and [high route](src/sim/high.ts) | Coupled player and swing momentum, weight transfer, chimney bracing, ramp traction and dagger holds |
+| [Player and camera](src/app.ts) | Input, simulation, audio, animation, camera, ending and rendering in one browser loop |
+| [Riders](RIDER.md) | Six original cadets, mesh-optimized glTF models, blended poses, contact solvers and secondary motion |
+| [World](WORLD.md) and [scene](src/scene) | Terrain, academy, weather, wind, rock, course mechanisms, lighting and postprocessing |
+| [Dragons](src/drake) | Skinned creatures, wings, flight, landing and the summit sequence |
+| [Sound](SOUND.md) | Original score, spatial effects, mixer, browser activation and soundtrack generation |
+| [Progress](src/progress.ts) | Settings, run summaries, personal records and sampled Time Trial playback |
+| [Verification](VALIDATION.md) and [control checks](QA-INPUT.md) | Browser coverage, recorded routes, measurements and limits |
+
+The runtime uses TypeScript, Three.js and WebGL 2. The same mathematical surfaces drive movement and foot placement. Each swing runs continuously. Character animation consumes the resulting positions. The course route planner and inspection screens live outside the production import graph.
+
+## Art and research
+
+This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. The chapter research used published summaries of chapters 10 and 11. [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule. The requested mechanics and dimensions guided the playable layout. The game has its own cadets, dialogue, academy, heraldry, dragon designs, animation and music.
+
+[ASSETS.md](ASSETS.md) records external inputs. The complete distribution notices are in [public/credits.txt](public/credits.txt). Retain attribution when publishing captures of the landscape. The optional asset workshops are documented in the rider, world and sound notes. [Stone and wood](tools/stone.mjs), [scan packing](tools/pack-scans.mjs), [dragon materials](tools/drake-hide.mjs) and [compact texture generation](tools/compact.mjs) are also included. No workshop downloads run during play.
