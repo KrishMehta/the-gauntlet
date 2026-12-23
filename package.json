@@ -3,11 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "build:website": "node tools/credits.mjs && npm run build -- --mode website",
+    "build:production": "npm run build:website && node tools/production.mjs",
     "test:assets": "node --test tests/world/assets.test.mjs tests/rider/assets.mjs",
     "test:inputs": "node tests/playability/inputs.mjs",
     "test:roster": "node --import tsx tests/playability/roster.mjs",

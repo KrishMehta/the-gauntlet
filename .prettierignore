@@ -10,6 +10,9 @@
 src/rider/portrait.ts
 src/sound/clips.ts
 
+# Immutable files from earlier deployments.
+deploy/compatibility/
+
 # Local builds, captures and private inputs.
 .idea/
 .work/
