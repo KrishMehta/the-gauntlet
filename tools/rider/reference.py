@@ -1,10 +1,11 @@
 """Fetch only the CC0 human topology and adult morphs used to build each rider."""
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+
 import hashlib
 import json
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.work'

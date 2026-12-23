@@ -1,105 +1,165 @@
 <!doctype html>
 <html lang="en">
-<meta charset="UTF-8">
-<link rel="icon" href="data:,">
-<title>Gauntlet sound stage</title>
-<style>
-  body { max-width: 800px; padding: 40px; margin: auto; color: #eadfca; background: #16191a; font: 18px/1.6 Georgia,serif }
-  button { color: inherit; background: #363532; border: 1px solid #8d7853; padding: .6em 1em; margin: .2em; cursor: pointer }
-  pre { font-size: 13px; color: #bccabe }
-</style>
-<h1>Gauntlet sound stage</h1>
-<button id="enable">Enable audio</button>
-<div id="modes"></div>
-<div id="cues"></div>
-<pre id="meters"></pre>
-<script type="module">
-import { Soundscape } from '../../src/sound/index.ts'
-import { PerspectiveCamera } from 'three'
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <title>Gauntlet sound stage</title>
+  <style>
+    body {
+      max-width: 800px;
+      padding: 40px;
+      margin: auto;
+      color: #eadfca;
+      background: #16191a;
+      font: 18px/1.6 Georgia, serif;
+    }
 
-// This inspection entry stays outside the application graph and public assets.
-const sound = new Soundscape()
-if (location.search.includes('muted')) sound.setVolumes({muted:true})
-const prep = performance.now()
-if (!location.search.includes('cold')) sound.prepare()
-const prepCost = performance.now()-prep
-const camera = new PerspectiveCamera()
-const frame = { mode:'menu', ascent:1, position:{x:0,y:0,z:0}, camera, surface:'stone', speed:0, danger:0 }
-const lab = window.lab = { sound, frame, camera }
-const meters = document.querySelector('#meters')
-const channels = []
-const samples = new Float32Array(4096)
-let clicks = 0
-lab.openTimings = []
-lab.frameTimings = []
-lab.firstOutput = -1
-function unlock() {
-  clicks++
-  const now = performance.now()
-  sound.unlock()
-  lab.openTimings.push({now, cost:performance.now()-now})
-  if (channels.length || !sound.ctx) return
-  const ctx = sound.ctx
-  const split = ctx.createChannelSplitter(2)
-  const silence = ctx.createGain()
-  silence.gain.value = 0
-  silence.connect(ctx.destination)
-  sound.buses.master.connect(split)
-  for (let i=0; i<2; ++i) {
-    const ch = ctx.createAnalyser()
-    ch.fftSize = samples.length
-    split.connect(ch,i).connect(silence)
-    channels.push(ch)
-  }
-}
+    button {
+      color: inherit;
+      background: #363532;
+      border: 1px solid #8d7853;
+      padding: 0.6em 1em;
+      margin: 0.2em;
+      cursor: pointer;
+    }
 
-function read(ch) {
-  ch.getFloatTimeDomainData(samples)
-  let power=0
-  for (const v of samples) power += v*v
-  return Math.sqrt(power / samples.length)
-}
-lab.read = () => channels.map(read)
-lab.status = () => ({
-  clicks,
-  prepCost,
-  prepared:sound.prepared?.state,
-  state: sound.ctx?.state ?? 'locked',
-  time: sound.ctx?.currentTime ?? 0,
-  voices: sound.voices.size,
-  requested: [...sound.fetching],
-  assets: Object.fromEntries(Array.from(sound.assets, ([k,v])=>[k, [v.duration,v.numberOfChannels,v.sampleRate]])),
-  levels: Object.fromEntries(['theme','pulse','finale','wind','gust','wheel'].map(k=>[k,sound[k]?.level.gain.value??null])),
-  stereo: lab.read(),
-  mode: frame.mode
-})
+    pre { font-size: 13px; color: #bccabe; }
+  </style>
+</head>
+<body>
+  <h1>Gauntlet sound stage</h1>
+  <button id="enable">Enable audio</button>
+  <div id="modes"></div>
+  <div id="cues"></div>
+  <pre id="meters"></pre>
+  <script type="module">
+    import { PerspectiveCamera } from 'three';
 
-document.addEventListener('pointerdown',unlock)
-document.addEventListener('keydown',unlock)
-const button = (parent,label,fn) => {
-  const b = document.createElement('button')
-  b.textContent = label
-  b.onclick = fn
-  document.querySelector(parent).append(b)
-}
-for (const mode of ['menu','play','pause','fall','fail','finish','complete'])
-  button('#modes',mode,()=>frame.mode=mode)
-for (const cue of ['hover','select','back','start','step','jump','land','rope','grab','release','pull',
-    'creak','chain','gravel','scrape','dagger','checkpoint','split','thunder','wing','roar','impact'])
-  button('#cues',cue,()=>sound.cue(cue))
-let last = performance.now()
-function loop(t) {
-  camera.updateMatrixWorld()
-  const before = performance.now()
-  sound.update((t-last)/1000,frame)
-  if (lab.openTimings.length) {
-    lab.frameTimings.push({time:t,gap:t-last,cost:performance.now()-before})
-    if (lab.firstOutput<0 && channels.length && read(channels[0])>.001) lab.firstOutput=performance.now()
-  }
-  last=t
-  meters.textContent = JSON.stringify(lab.status(),null,2)
-  requestAnimationFrame(loop)
-}
-requestAnimationFrame(loop)
-</script>
+    import { Soundscape } from '../../src/sound/index.ts';
+
+    // This inspection entry stays outside the application graph and public assets.
+    const sound = new Soundscape();
+    if (location.search.includes('muted')) sound.setVolumes({ muted: true });
+    const prep = performance.now();
+    if (!location.search.includes('cold')) sound.prepare();
+    const prepCost = performance.now() - prep;
+    const camera = new PerspectiveCamera();
+    const frame = {
+      mode: 'menu',
+      ascent: 1,
+      position: { x: 0, y: 0, z: 0 },
+      camera,
+      surface: 'stone',
+      speed: 0,
+      danger: 0
+    };
+    const lab = (window.lab = { sound, frame, camera });
+    const meters = document.querySelector('#meters');
+    const channels = [];
+    const samples = new Float32Array(4096);
+    let clicks = 0;
+    lab.openTimings = [];
+    lab.frameTimings = [];
+    lab.firstOutput = -1;
+
+    function unlock() {
+      clicks++;
+      const now = performance.now();
+      sound.unlock();
+      lab.openTimings.push({ now, cost: performance.now() - now });
+      if (channels.length || !sound.ctx) return;
+      const ctx = sound.ctx;
+      const split = ctx.createChannelSplitter(2);
+      const silence = ctx.createGain();
+      silence.gain.value = 0;
+      silence.connect(ctx.destination);
+      sound.buses.master.connect(split);
+      for (let i = 0; i < 2; ++i) {
+        const ch = ctx.createAnalyser();
+        ch.fftSize = samples.length;
+        split.connect(ch, i).connect(silence);
+        channels.push(ch);
+      }
+    }
+
+    function read(ch) {
+      ch.getFloatTimeDomainData(samples);
+      let power = 0;
+      for (const v of samples) power += v * v;
+      return Math.sqrt(power / samples.length);
+    }
+
+    lab.read = () => channels.map(read);
+    lab.status = () => ({
+      clicks,
+      prepCost,
+      prepared: sound.prepared?.state,
+      state: sound.ctx?.state ?? 'locked',
+      time: sound.ctx?.currentTime ?? 0,
+      voices: sound.voices.size,
+      requested: [...sound.fetching],
+      assets: Object.fromEntries(
+        Array.from(sound.assets, ([k, v]) => [k, [v.duration, v.numberOfChannels, v.sampleRate]])
+      ),
+      levels: Object.fromEntries(
+        ['theme', 'pulse', 'finale', 'wind', 'gust', 'wheel'].map(k => [k, sound[k]?.level.gain.value ?? null])
+      ),
+      stereo: lab.read(),
+      mode: frame.mode
+    });
+
+    document.addEventListener('pointerdown', unlock);
+    document.addEventListener('keydown', unlock);
+    const button = (parent, label, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = fn;
+      document.querySelector(parent).append(b);
+    };
+
+    for (const mode of ['menu', 'play', 'pause', 'fall', 'fail', 'finish', 'complete'])
+      button('#modes', mode, () => (frame.mode = mode));
+    for (const cue of [
+      'hover',
+      'select',
+      'back',
+      'start',
+      'step',
+      'jump',
+      'land',
+      'rope',
+      'grab',
+      'release',
+      'pull',
+      'creak',
+      'chain',
+      'gravel',
+      'scrape',
+      'dagger',
+      'checkpoint',
+      'split',
+      'thunder',
+      'wing',
+      'roar',
+      'impact'
+    ])
+      button('#cues', cue, () => sound.cue(cue));
+    let last = performance.now();
+
+    function loop(t) {
+      camera.updateMatrixWorld();
+      const before = performance.now();
+      sound.update((t - last) / 1000, frame);
+      if (lab.openTimings.length) {
+        lab.frameTimings.push({ time: t, gap: t - last, cost: performance.now() - before });
+        if (lab.firstOutput < 0 && channels.length && read(channels[0]) > 0.001) lab.firstOutput = performance.now();
+      }
+      last = t;
+      meters.textContent = JSON.stringify(lab.status(), null, 2);
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
 </html>

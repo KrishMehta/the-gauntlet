@@ -1,8 +1,9 @@
 """Offline orchestra and sound stage sources. All recordings CC0 or public domain."""
-from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote
+
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / 'cache'
@@ -14,7 +15,7 @@ FIELD = {
     'bison': 'YELL-BisonRut-JenniferJerrett.mp3',
     'elk': 'yell-ElkBugle2.mp3',
     'bear': 'yell-YELLgrizzlyC20160626SM303143.mp3',
-    'thunder': 'yell-Thunderandbirds140704.mp3',
+    'thunder': 'yell-Thunderandbirds140704.mp3'
 }
 # Keys are the original file names. Every pitch is verified against the performance
 # before being mapped into the score. Different sections use different conventions.
@@ -38,7 +39,7 @@ INSTRUMENTS = {
     'horns': ('Brass/F Horn/sus/MOHorn_sus_{}_v2_1', 'G1 A#1 D2 F2 A2 C3'),
     'brass': ('Brass/F Horn/sus/MOHorn_sus_{}_v3_1', 'G1 A#1 D2 F2 A2 C3'),
     'bone': ('Brass/Tenor Trombone/sus/tenortbn_sus_{}_v2_1', 'A#0 D#1 F1 A#1 D2 F2 C3'),
-    'glock': ('Percussion/Glock/glock_medium_{}', 'G4 C5 G5'),
+    'glock': ('Percussion/Glock/glock_medium_{}', 'G4 C5 G5')
 }
 PERCUSSION = {
     'bassdrum': 'Percussion/BDrumNewhit_v6_rr1_Sum',
@@ -58,18 +59,28 @@ PERCUSSION = {
     'anvil': 'Percussion/Anvil_Hit1_v1_Sum',
     'ratchet': 'Percussion/Ratchet1-Crank_v1_rr1_Sum',
     'rack': 'Percussion/Ratchet1-Slow_v1_rr1_Sum',
-    'bell': 'Percussion/TB_hit_C4_v4_rr1',
+    'bell': 'Percussion/TB_hit_C4_v4_rr1'
 }
 IMPACT = {
-    'footstep_concrete': 5, 'footstep_wood': 5, 'footstep_grass': 5,
-    'impactMetal_light': 4, 'impactMetal_medium': 4, 'impactMetal_heavy': 3,
-    'impactPlank_medium': 3, 'impactSoft_heavy': 3, 'impactWood_light': 4,
-    'impactWood_heavy': 3, 'impactPlate_medium': 3, 'impactMining': 3,
+    'footstep_concrete': 5,
+    'footstep_wood': 5,
+    'footstep_grass': 5,
+    'impactMetal_light': 4,
+    'impactMetal_medium': 4,
+    'impactMetal_heavy': 3,
+    'impactPlank_medium': 3,
+    'impactSoft_heavy': 3,
+    'impactWood_light': 4,
+    'impactWood_heavy': 3,
+    'impactPlate_medium': 3,
+    'impactMining': 3
 }
-RPG = ('beltHandle1 beltHandle2 cloth1 cloth2 cloth3 cloth4 clothBelt clothBelt2 '
-       'creak1 creak2 creak3 drawKnife1 drawKnife2 dropLeather footstep00 '
-       'footstep04 footstep08 handleSmallLeather handleSmallLeather2 metalClick '
-       'metalLatch metalPot1 metalPot2 chop')
+RPG = (
+    'beltHandle1 beltHandle2 cloth1 cloth2 cloth3 cloth4 clothBelt clothBelt2 '
+    'creak1 creak2 creak3 drawKnife1 drawKnife2 dropLeather footstep00 '
+    'footstep04 footstep08 handleSmallLeather handleSmallLeather2 metalClick '
+    'metalLatch metalPot1 metalPot2 chop'
+)
 
 
 def samples():
@@ -94,7 +105,7 @@ def fetch(pair):
     if path.exists():
         return
     temp = path.with_suffix('.tmp')
-    subprocess.run(['curl','-fsSL','--retry','3','--max-time','90', url, '-o',str(temp)], check=True)
+    subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '90', url, '-o', str(temp)], check=True)
     with temp.open('rb') as data:
         head = data.read(4)
         if head not in [b'RIFF', b'OggS'] and not head.startswith((b'ID3', b'\xff')):
@@ -107,4 +118,4 @@ if __name__ == '__main__':
     with ThreadPoolExecutor(max_workers=4) as pool:
         for i, _ in enumerate(pool.map(fetch, samples())):
             if not i % 10:
-                print('Retrieved',i,flush=True)
+                print('Retrieved', i, flush=True)

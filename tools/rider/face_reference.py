@@ -1,9 +1,11 @@
 """Read only the required CC0 asset-pack members and verify their digests."""
-from concurrent.futures import ThreadPoolExecutor
-from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+
 import re
 import struct
 import zlib
+from concurrent.futures import ThreadPoolExecutor
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+
 from reference import CACHE, SOURCES, ensure, request
 
 ASSETS = SOURCES['system']['url']
@@ -18,7 +20,7 @@ def member(entry, base):
     if data[:4] != b'PK\x03\x04':
         raise ValueError('The archive server did not return the requested ZIP member.')
     offset = 30 + sum(struct.unpack('<HH', data[26:30]))
-    payload = data[offset:offset + entry.compress_size]
+    payload = data[offset : offset + entry.compress_size]
     if entry.compress_type == ZIP_DEFLATED:
         return zlib.decompress(payload, -15)
     if entry.compress_type == ZIP_STORED:
@@ -35,8 +37,10 @@ def system_assets():
         raise ValueError('No HTTP byte-range information found for the system assets pack.')
     base = int(match.group(1))
     with ZipFile(directory) as archive:
+
         def fetch(name):
             ensure('system', name, lambda: member(archive.getinfo(name), base))
+
         with ThreadPoolExecutor(max_workers=3) as pool:
             list(pool.map(fetch, SOURCES['system']['sha256']))
 
