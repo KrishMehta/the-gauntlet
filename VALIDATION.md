@@ -1,10 +1,10 @@
 # The Gauntlet Validation
 
-The checks below cover each release separately. Test counts, asset sizes and timings refer to the listed website revisions. See [Player Input Tests](QA-INPUT.md) for the local test commands and [Website Release](deploy/README.md) for production checks.
+The checks below cover each release separately. Test counts, asset sizes and timings refer to the listed game releases. See [Player Input Tests](QA-INPUT.md) for the local test commands and [Website Release](deploy/README.md) for production checks.
 
 ## Website Move
 
-23 December 2026 · [Play The Gauntlet](https://krishvmehta.com/the-gauntlet) · [Website defae12](https://github.com/KrishMehta/krishvmehta.com/commit/defae126aac7e15dc32fad1b1b41eeac74302bfa)
+23 December 2026 · [Play The Gauntlet](https://krishvmehta.com/the-gauntlet) · [Game release ce957d8](https://github.com/KrishMehta/the-gauntlet/commit/ce957d80b5aeb6f21019e8998f563ec898ec442c)
 
 The new address returned HTTP 200. The previous address returned a permanent 308 redirect. The slash and HTML variants preserved the test query string. All 146 game files matched the clean release. The 39 other website files and the desktop and mobile homepage captures matched the baseline. The game remains unlisted.
 
@@ -12,7 +12,7 @@ In Chrome, a tab opened on the previous build loaded another rider after the swi
 
 ## Rider Models and Selection
 
-21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website 644cc35](https://github.com/KrishMehta/krishvmehta.com/commit/644cc351a091c1749540f3d8d57fc1884964e089) · [Rider models and controls](RIDER.md)
+21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Game release d47937d](https://github.com/KrishMehta/the-gauntlet/commit/d47937d555c3eb33dda02b815c058d2c61c1dbbd) · [Rider models and controls](RIDER.md)
 
 In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view includes his hair, open collar, left forearm and crossed arms. Click, tap or press **Z** to cycle through face, full figure and upper body. Drag to turn. The eleven appearances use the same movement rules.
 
@@ -69,7 +69,7 @@ See [mobile checks](tests/playability/ios/README.md) for the separate simulator 
 
 ## The Twelve Dragons
 
-21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
+21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Game release ee6de39](https://github.com/KrishMehta/the-gauntlet/commit/ee6de39d43fc1bdb62ddbe60dfcfbc4c1caf745f)
 
 Choose a rider, finish the course and select the dragon name on the result. **V** also opens the 3D view. On Violet's run it switches dragons. [Dragon guide](DRAGONS.md) covers the twelve designs and their controls.
 
@@ -141,7 +141,7 @@ Use `URL=https://krishvmehta.com/the-gauntlet` in place of `SITE=dist` for the m
 <details>
 <summary>Portrait Refinement</summary>
 
-21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
+21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · [Game release d08816d](https://github.com/KrishMehta/the-gauntlet/commit/d08816d4cb0bc4e9277861bdd0daefee6cef6fd7)
 
 Choose **Change rider**, open **View in 3D** and click or tap the model to zoom. Drag to turn. The opening close-up uses each reference's perspective. The course and viewer use the same heads. See [Riders](RIDER.md) for the modelling steps, limitations, assets and rebuild instructions.
 
@@ -193,7 +193,7 @@ The [live cache check](tests/playability/revisit.mjs) reached the title in 8.04 
 
 ### Production Isolation
 
-Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only the game page changed compared with `62e3e92`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
+Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only the game page changed compared with `ce4ee70`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
 
 ### Repeat the Portrait Checks
 
@@ -220,9 +220,9 @@ MODE=trial NAME=trial BLADE=1 WIDTH=1920 HEIGHT=1080 QUALITY=3 node --import tsx
 The interrupted download, cache and bandwidth tests need the integrated layout. After building a local website checkout as described in [the production procedure](deploy/README.md), run these against the built directory.
 
 ```sh
-SITE=.work/site/dist node tests/playability/interruptions.mjs
-SITE=.work/site/dist node tests/playability/revisit.mjs
-node tests/playability/delivery.mjs .work/site/dist
+SITE=../krishvmehta.com/dist node tests/playability/interruptions.mjs
+SITE=../krishvmehta.com/dist node tests/playability/revisit.mjs
+node tests/playability/delivery.mjs ../krishvmehta.com/dist
 ```
 
 The screenshot and recording tools are local test code and have no production entry points. To export a new video, reserve about 4 GB for the temporary frame sequence, then use the commands below. This records the game’s Web Audio graph and the browser tab only.
@@ -240,7 +240,7 @@ node tools/film.mjs summit full .work/film
 <details>
 <summary>Eleven-Rider Release</summary>
 
-21 December 2026 · [Play on the public site](https://krishvmehta.com/the-gauntlet) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
+21 December 2026 · [Play on the public site](https://krishvmehta.com/the-gauntlet) · Game releases [1555e57](https://github.com/KrishMehta/the-gauntlet/commit/1555e571730c50cc109564bf8290ce772ea9d8ad) and [ce4ee70](https://github.com/KrishMehta/the-gauntlet/commit/ce4ee70861cf1fa810d6b433f2fcbb5c83a1bd0b).
 
 ### Rider Selection and Unlock
 
@@ -294,7 +294,7 @@ The final Vercel deployment serves the direct address without a redirect. Compar
 <details>
 <summary>Six-Rider Release</summary>
 
-21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · Website commit [cd80568](https://github.com/KrishMehta/krishvmehta.com/commit/cd805683af77bdcc6acb58267a763479808682af) in the private site repository.
+21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · Game release [e1d9974](https://github.com/KrishMehta/the-gauntlet/commit/e1d9974be7f2eabfc6b65b5d9a6e5a776fb56fbf) in the private game repository.
 
 ### Test Coverage
 
@@ -363,7 +363,7 @@ For a separate real-time test, XCTest selected Presentation Day in the simulator
 
 The original website was captured before the first deployment. A separate checkout added the game page, its assets, scoped robot headers and four additional file types restricted to the game directory. The actual Vercel build stays on its existing main-branch integration. The release did not touch DNS, the sitemap, navigation, project listings or footers. No service worker was installed.
 
-- The original production deployment was `ff990a2`. The initial release at `14c6da8` passed the direct-URL checks. Its trailing-slash variant served the game without the equivalent robots header. Follow-up `46afc3a` explicitly covers that form and fixes the short Safari landscape layout. The release at `cd80568` adds packaged artwork, download recovery, versioned caching and refinements to jump control and gamepad navigation.
+- The portfolio before the game launch is preserved at [`fb91742`](https://github.com/KrishMehta/personal-portfolio/commit/fb91742c6bdead3c6b91387f10b9983d5fe0541d). The initial release at `86505e1` passed the direct-URL checks. Its trailing-slash variant served the game without the equivalent robots header. The [site header fix](https://github.com/KrishMehta/krishvmehta.com/commit/f08c978b6b3ce42858936601d27b10f00e7c2ec1) covers that form. Game release `32fe078` fixes the short Safari landscape layout. The release at `e1d9974` adds packaged artwork, download recovery, versioned caching and refinements to jump control and gamepad navigation.
 - The final deployment `dpl_J11xZmsTXR4B1fT8HM82ysaY8Twa` serves the direct address with HTTP 200, no redirect, no sign-in, both robot meta tags and `X-Robots-Tag: noindex, nofollow, noarchive`. The query-string and trailing-slash variants returned the same page and directives. The HTML file alias redirects to the extensionless address.
 - All 38 public game responses matched their verified build hashes, including the entry point, CSS, JavaScript modules, compressed models, textures, fonts, data, audio and notices. Every game response carried the same robots header. The immutable browser cache rule applies only to the 30 versioned build and art files. Nothing in the existing site links to the game or fetches its assets.
 - [Site checks](tools/site-check.mjs) compared 45 routes. All 39 original response bodies matched SHA-256 exactly. The other existing redirects, query case, 404, MIME types and indexing directives also matched. The home page hash remained `4b4649970bf13519fa43dc74218fb55185f01469652551e65039ab347204c84d`. The sitemap still lists only the homepage and SIBBORK.
