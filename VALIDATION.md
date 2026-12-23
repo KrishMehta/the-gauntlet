@@ -1,4 +1,8 @@
-# The Gauntlet | Website move
+# The Gauntlet Validation
+
+The checks below cover each release separately. Test counts, asset sizes and timings refer to the listed website revisions. See [Player Input Tests](QA-INPUT.md) for the local test commands and [Website Release](deploy/README.md) for production checks.
+
+## Website Move
 
 23 December 2026 · [Play The Gauntlet](https://krishvmehta.com/the-gauntlet) · [Website defae12](https://github.com/KrishMehta/krishvmehta.com/commit/defae126aac7e15dc32fad1b1b41eeac74302bfa)
 
@@ -6,20 +10,20 @@ The new address returned HTTP 200. The previous address returned a permanent 308
 
 In Chrome, a tab opened on the previous build loaded another rider after the switch. Its score and unlocked rider survived a refresh. On the live site, a Time Trial finish, settings, checkpoints and ghost playback survived a reload. See the [release checks](deploy/README.md) for the commands.
 
-# The Gauntlet | Rider models and selection
+## Rider Models and Selection
 
 21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website 644cc35](https://github.com/KrishMehta/krishvmehta.com/commit/644cc351a091c1749540f3d8d57fc1884964e089) · [Rider models and controls](RIDER.md)
 
 In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view includes his hair, open collar, left forearm and crossed arms. Click, tap or press **Z** to cycle through face, full figure and upper body. Drag to turn. The eleven appearances use the same movement rules.
 
-## Visual review
+### Visual Review
 
 - Compared the new meshes at front, side and back angles, including a 1493 × 839 desktop at device pixel ratio 2. The upper-body view is intentionally closer than the previous starting position. It stays inside the 3D renderer with the same skeletal animation and materials as the course.
 - Checked the scar across Xaden’s left brow, eye direction, stubble, curl silhouette, neck markings and contact of the hands and sleeves. Recalibrated the warm brown skin materials across his face, neck, chest, forearms and hands. The lighting of the selection scene is fitted to each portrait. Course lighting varies with the view.
 - Each rider has a single supplied view. The side and back of the head, hidden uniform surfaces and lower body are modeled interpretations. The static portraits are available separately in the picker.
 - The [rig tests](tools/rider) exercised the eleven playable and eleven reduced meshes on both skeletons. They cover expressions, movement, hand and foot placement, changing the level of detail, replay ghosts, rotating and pinching the model, gesture cancellation and the locked view. A second asset build reproduced all 74 binary assets.
 
-## Production and regression checks
+### Production and Regression Checks
 
 - Vercel served deployment `dpl_E6z1yPY6YYBx6qZJ3i1vrTWzJnoE` through the existing Git integration. The only website changes were two references in the game’s HTML page and 26 additional files in its asset directory. The game page and all 142 isolated assets matched the clean release by SHA-256. Earlier versioned files remain available to open tabs.
 - [Direct visits and refresh](tests/playability/revisit.mjs) succeeded at the requested URL. The HTML and HTTP response both specify `noindex, nofollow, noarchive`. Among [45 public paths](tools/site-check.mjs), only the game changed. All 39 unrelated static files were identical. Desktop and phone [homepage comparisons](tools/check-appearance.mjs) matched pixel for pixel with the same site clock and decoder. Both sets of 38 links were unchanged. The game is absent from the sitemap and the portfolio.
@@ -30,7 +34,7 @@ In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view
 - Separate [live runs for every rider](tests/playability/dragons.mjs) used a controlled frame clock and the same player controls. Verified each arrival and replay against the dragon meshes drawn by WebGL, including Tairn and Andarna for Violet. The twelve designs also appeared in the sky. The previous summit and flight models were unchanged.
 - The [iPhone 17 Pro simulator](tests/playability/ios) running Safari 26.5 passed public-site selection, zoom, rotation and gameplay tap checks, including a fresh start with no prior website data. The separate local simulator benchmark at 874 × 338 measured 59.82 frames per second over the course and 60.01 during the arrival. No physical device or controller measurements were taken. Desktop Safari automation was unavailable. Its settings were left intact.
 
-## Rendering and loading
+### Rendering and Loading
 
 The [GPU measurements](tests/playability/frame-cost.mjs) below sampled rendering work across the course on an Apple M5 Pro. The timer measures GPU work, which is only one part of frame delivery.
 
@@ -43,26 +47,38 @@ The [GPU measurements](tests/playability/frame-cost.mjs) below sampled rendering
 
 The [cold-load comparison](tests/playability/delivery.mjs) used a local server at 20 Mbps and 120 ms of simulated latency. The updated title appeared in 10.78 seconds on the desktop profile and 7.45 seconds on the mobile profile. The earlier build measured 10.75 and 7.29 seconds in the same test. A return visit to production transferred zero bytes of versioned game assets from the server.
 
-## Repeating the checks
+### Repeat the Rider Checks
 
-- Use the [game build instructions](README.md) and the [model checks](RIDER.md#verification). The game is playable from the prepared assets. The source photographs and external modeling inputs for rebuilding assets are described in [RIDER.md](RIDER.md#rebuilding-the-assets).
-- `node --import tsx tests/playability/roster.mjs` tests portraits, gestures, prior saves and the locked and earned states. `node --import tsx tests/playability/dragons.mjs` exercises every pairing.
-- Set `FILM_RIDERS=1 FILM_XADEN=1 WIDTH=1920 HEIGHT=1080 QUALITY=3 VIDEO=1 AUDIO=1 NAME=flight` for `node --import tsx tests/playability/realtime.mjs` to repeat a recorded Xaden run. With FFmpeg available, `node tools/film.mjs flight focus showcase` produces the short edit. See [mobile checks](tests/playability/ios/README.md) for the separate simulator tests.
+Follow the [game build instructions](README.md) and [model checks](RIDER.md#verification). Use the included assets for play. See [`RIDER.md`](RIDER.md#rebuilding-the-assets) for source photographs and other inputs to the optional rebuild.
 
----
+Check portraits, gestures, prior saves and Liam's locked and unlocked states. The second command checks every rider and dragon pairing.
 
-## Previous release | The twelve dragons
+```sh
+node --import tsx tests/playability/roster.mjs
+node --import tsx tests/playability/dragons.mjs
+```
+
+To repeat Xaden's recorded run and produce the short edit in `showcase/`, install FFmpeg and run the following commands.
+
+```sh
+FILM_RIDERS=1 FILM_XADEN=1 WIDTH=1920 HEIGHT=1080 QUALITY=3 VIDEO=1 AUDIO=1 NAME=flight node --import tsx tests/playability/realtime.mjs
+node tools/film.mjs flight focus showcase
+```
+
+See [mobile checks](tests/playability/ios/README.md) for the separate simulator tests.
+
+## The Twelve Dragons
 
 21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
 
 Choose a rider, finish the course and select the dragon name on the result. **V** also opens the 3D view. On Violet's run it switches dragons. [Dragon guide](DRAGONS.md) covers the twelve designs and their controls.
 
-## Production checks
+### Production Checks
 
 - The clean game URL returned 200 without a redirect. The robots tag and X-Robots-Tag both read `noindex, nofollow, noarchive`. A direct visit, a second visit and a refresh each reached the title. The page and all 116 files in the isolated asset directory matched the expected SHA-256 hashes.
 - Vercel deployment `dpl_8D5gjSJU9j6ssMrVT4wBZUyhW596` was built on the existing production branch. Seven files changed, all within the game. Of 45 checked routes only the game response changed. The same 39 original site files matched the baseline. The sitemap and homepage still have no link to the game. Homepage screenshots matched byte for byte at the two test sizes under the same font, time and decoding conditions. The same 38 links remained on each.
 - Eleven [full runs](tests/playability/dragons.mjs) on the public URL used Chrome, 1920 × 1080, Ultra and one initially empty profile. Production was tested with player controls and a controlled animation clock. The test compared the actual rendered models to a separate table using the shape and colour data uploaded to WebGL. It sampled eight moments per arrival, compared the visible names and replayed every finish. The result and local records were unchanged after inspection and replay.
-- The first full run earned Liam. A separate live session reached the final Practice checkpoint, finished from there without unlocking Liam, and earned him with a full Time Trial. It then completed a Presentation Day run with Liam using a rescue rope and the dagger. He was still locked before it, with the exact tribute. Deigh appeared on Liam's run. Only Violet's run displayed two dragons on the field. The live title was observed separately for 102 seconds of game time. All twelve smaller models were seen in the title view and during play.
+- The first full run earned Liam. In a separate live session, finishing from the final Practice checkpoint left Liam locked with the expected tribute. Completing a full Time Trial unlocked him. The next run completed Presentation Day with Liam using a rescue rope and the dagger. Deigh appeared on Liam's run. Only Violet's run displayed two dragons on the field. The live title was observed separately for 102 seconds of game time. All twelve smaller models were seen in the title view and during play.
 
 | Rider | Dragon on the field | Live test mode |
 | --- | --- | --- |
@@ -78,14 +94,14 @@ Choose a rider, finish the course and select the dragon name on the result. **V*
 | Garrick | Chradh | Presentation Day |
 | Liam | Deigh | Time Trial |
 
-## Local verification
+### Local Verification
 
 - 54 simulation and integration tests, nine asset checks and eight existing website tests passed. Additional live tests used an emulated controller to open and rotate the inspection camera, change the view, switch between Tairn and Andarna, and return to the score. Local full-course tests used browser touch input and an emulated gamepad on both the main route and the rope and climbing dagger route. Persistence tests covered records, the ghost, all nine practice starts, pre-update saves and a tab left open across an upgrade. Separate tests deliberately interrupted downloads, changed riders mid-load and retried.
 - Firefox reached the field with Violet, Xaden, Rhiannon and Liam. Microsoft Edge reached it with Violet, Xaden and Jack. WebKit and Chrome touch runs covered Violet, Xaden and Liam. Layout checks covered 36 sizes per engine in Chrome and WebKit, including phone portrait and short landscape screens. The final results and dragon controls remained reachable.
 - In the [art inspector](tools/drake.ts), 113,984 moving camera sight lines and 2,646,000 inspection view samples had no recorded obstruction or framing failures. [Sampling Violet's pair](tests/playability/pair.mjs) at 120 Hz for 24 seconds found no overlaps between the sampled moving models. These checks supplement visual inspection of the rendered scenes.
 - On an iPhone 17 Pro simulator running Safari 26.5, a local [real-time input test](tests/playability/ios/benchmark.mjs) completed all five ascents in 53.12 seconds and reached the new result. Safari showed the full tab bar and an 874 × 292 viewport. Taps opened Tairn, switched to Andarna, changed the view and replayed the arrival. The average was 59.90 fps during play and 60.02 fps in the ending. A separate test opened the public URL in Safari, checked the rider menu and Liam lock, changed views, moved, jumped and paused with touch input. Neither a physical iPhone nor a physical controller was available.
 
-## Rendering and delivery
+### Rendering and Delivery
 
 On the Apple M5 Pro, Chrome 159.0.8154.113 used Metal via ANGLE. Both [real-time keyboard runs](tests/playability/realtime.mjs) on the public URL took 53.01 seconds in Presentation Day, with zero falls, rope catches or penalties. Each run averaged 60.00 fps during gameplay and 60.00 fps during the arrival at Ultra, 1920 × 1080. The 95th percentile frame interval was 16.7 ms in play and at most 16.8 ms on landing. These are browser frame timings on this machine.
 
@@ -102,7 +118,7 @@ The dragon recording captured six minutes of gameplay with game audio. After Vio
 
 A [cold comparison](tests/playability/delivery.mjs) of the two website builds at an emulated 20 Mbps and 120 ms latency measured an increase of 210,441 bytes on each profile. The desktop menu went from 20.74 MB and 10.60 seconds to 20.95 MB and 10.73 seconds. The compact menu went from 12.69 MB and 6.99 seconds to 12.90 MB and 7.30 seconds. A separate [live run](tests/playability/revisit.mjs) reached the menu in 5.37 seconds, then 2.90 and 2.87 seconds on repeat and refresh with no network transfer for the versioned assets. Load times depend on device and connection.
 
-## Reproduce
+### Repeat the Dragon Checks
 
 Use Node 24, the dependencies from `npm ci`, local Chrome and, for the other engines, the corresponding Playwright browsers. These commands are for the current game folder.
 
@@ -120,16 +136,16 @@ CHECK=30 RATIOS=.462,.75,1,1.06,1.333,1.778,2.165,2.89 node tools/drake.mjs
 
 Use `URL=https://krishvmehta.com/the-gauntlet` in place of `SITE=dist` for the matching public release of the dragon checks. [Deployment](deploy/README.md) explains the production build, previous version assets and site checks.
 
-<details>
-<summary>Earlier checks for the portrait refinement</summary>
+## Earlier Releases
 
-### The Gauntlet | Portrait refinement
+<details>
+<summary>Portrait Refinement</summary>
 
 21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
 
 Choose **Change rider**, open **View in 3D** and click or tap the model to zoom. Drag to turn. The opening close-up uses each reference's perspective. The course and viewer use the same heads. See [Riders](RIDER.md) for the modelling steps, limitations, assets and rebuild instructions.
 
-## Visual checks
+### Visual Checks
 
 We compared all eleven in-game close-ups to the supplied portraits. A second set of checks covered side views, profiles, the back of each collar, cropped and folded sleeves, wrist poses and the fit of the belt and boots. At both detail levels, the 46-joint rigs passed the [browser tests](tests/rider/verify.mjs) for motion, equipment changes, eye direction, limb contact, costume transitions and resource reuse. All 74 assets, with 1,030,333 weighted vertices in total, and the camera table rebuilt byte for byte.
 
@@ -143,7 +159,7 @@ As a diagnostic, the [MediaPipe Face Landmarker](https://developers.google.com/e
 
 This measures the match in projected feature placement. The same images guided the fitting. These numbers cannot measure photorealism or the accuracy of unseen profiles. The previous mesh viewed from the revised camera accounts for part of the improvement. The [technical notes](RIDER.md) describe how the visible and inferred surfaces differ.
 
-## Functional checks
+### Functional Checks
 
 - Both builds and the 49 simulation and integration tests, nine asset checks and eight unrelated website tests passed. The [course checks](tests/playability/summit.mjs) drove the standard and alternate routes with virtual controller and touch input, including rope rescue, the dagger, ascent splits, the 30-second penalty and nine Practice starts.
 - [Roster checks](tests/playability/roster.mjs) passed on Chrome, Firefox, WebKit and Microsoft Edge. The live game also passed on Chrome with a new local save. The tests selected the ten starting riders, checked Liam's locked line and inactive selection, verified that using only the final checkpoint did not unlock him, finished a Time Trial, then selected Liam and completed Presentation Day. [Upgrade checks](tests/playability/upgrade.mjs) from each of the three prior packed versions preserved the saved results and unlock.
@@ -151,7 +167,7 @@ This measures the match in projected feature placement. The same images guided t
 - On a new iPhone 17 Pro simulator running iOS 26.5, Safari's first-use tip initially covered Change rider. The updated [XCTest](tests/playability/ios/Checks/Test.swift) confirms dismissal before continuing. Native Safari on the public URL then passed the roster, locked tribute, 3D selection, initial climb, pause, settings, checkpoint restart and jump checks. Saved screenshots show the zoom and side turn on Imogen.
 - The full-speed keyboard run below used the real browser clock and real key events. The repeatable roster and route suites used scheduled inputs on a controlled clock. All movement came from the game simulation. No test needed a position override to reach the summit.
 
-## Performance
+### Performance
 
 [Real-time Presentation Day](tests/playability/realtime.mjs) on the production URL finished in **53.008 s** with zero falls, rescues or penalties. Chrome 159 used Metal on an Apple M5 Pro at 1920 × 1080 on Ultra. The browser reported 60.00 fps across 3,180 climbing frames and 631 frames of the summit sequence. The 95th percentile play frame interval was 16.8 ms. The recorded game and audio were captured together.
 
@@ -175,11 +191,11 @@ The [loading comparison](tests/playability/delivery.mjs) used empty Chrome profi
 
 The [live cache check](tests/playability/revisit.mjs) reached the title in 8.04 s, then 2.75 s on a repeat visit and 2.82 s after refresh. Both repeats reused all versioned assets. Other first-load samples varied from 5.69 s to 19.17 s. Large first downloads remain a constraint on slow connections.
 
-## Production isolation
+### Production Isolation
 
 Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only the game page changed compared with `62e3e92`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
 
-## Repeat the checks
+### Repeat the Portrait Checks
 
 See [the project README](README.md), [release steps](deploy/README.md) and [native iOS checks](tests/playability/ios/README.md). The advanced measurements require Playwright, Chrome, the built release, and access to local browser processes. FFmpeg is needed to export MP4s.
 
@@ -222,21 +238,20 @@ node tools/film.mjs summit full .work/film
 </details>
 
 <details>
-<summary>Historical checks for the original eleven-rider release</summary>
-
+<summary>Eleven-Rider Release</summary>
 
 21 December 2026 · [Play on the public site](https://krishvmehta.com/the-gauntlet) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
 
-### Rider selection and unlock
+### Rider Selection and Unlock
 
 The ten available riders keep their order from the supplied references, with Liam moved to slot 11. All eleven portraits come from the supplied images. The 3D models are interpretations made for the shared climbing rig. See [the workshop](RIDER.md) for the head, hair, gear and texture sources.
 
-* [Browser tests](tests/playability/roster.mjs) started on an empty profile, selected the ten starting models and checked the locked portrait, caption and unavailable selection. Finishing from the last practice checkpoint left Liam locked after a reload. Finishing a full Time Trial in 50.83 s awarded Liam. The results shortcut opened his preview, allowed a return to the score, and saved him when selected. Reloading kept the choice. A subsequent Presentation Day run with Liam reached the top by the side rope and dagger in 82.24 s, including a 30 s rescue penalty.
-* [Save tests](tests/progress.test.ts) cover all three modes, corrupt records, storage failure and earlier valid scores. The [upgrade check](tests/playability/upgrade.mjs) switched builds while a six-rider game was running. The tab could load a previously unseen model, finish a full Practice run, reload into the new game and use Liam. The five splits and saved selection index survived.
-* [Menu checks](tests/playability/menu.mjs) covered keys, mouse, virtual controller and touch across Chrome, WebKit and Firefox. The roster flow also passed in Microsoft Edge. The [layout checks](tests/playability/viewports.mjs) covered 27 browser and viewport combinations. [Network failure tests](tests/playability/interruptions.mjs) exercised a delayed choice, failed portrait and model downloads, cancellation, retry and thumbnail fallback.
-* [Native Safari](tests/playability/ios/README.md) ran on an iPhone 17 Pro simulator with iOS 26.5 against the public rider release. XCTest confirmed the eleven slots, Liam's locked tribute, Imogen's 3D view and selection, touch controls, sprint, jump, pause and retry. No physical phone or gamepad was available. The simulator establishes behavior and layout. Its timing cannot establish device performance.
+- [Browser tests](tests/playability/roster.mjs) started on an empty profile, selected the ten starting models and checked the locked portrait, caption and unavailable selection. Finishing from the last practice checkpoint left Liam locked after a reload. Finishing a full Time Trial in 50.83 s awarded Liam. The results shortcut opened his preview, allowed a return to the score, and saved him when selected. Reloading kept the choice. A subsequent Presentation Day run with Liam reached the top by the side rope and dagger in 82.24 s, including a 30 s rescue penalty.
+- [Save tests](tests/progress.test.ts) cover all three modes, corrupt records, storage failure and earlier valid scores. The [upgrade check](tests/playability/upgrade.mjs) switched builds while a six-rider game was running. The tab could load a previously unseen model, finish a full Practice run, reload into the new game and use Liam. The five splits and saved selection index survived.
+- [Menu checks](tests/playability/menu.mjs) covered keys, mouse, virtual controller and touch across Chrome, WebKit and Firefox. The roster flow also passed in Microsoft Edge. The [layout checks](tests/playability/viewports.mjs) covered 27 browser and viewport combinations. [Network failure tests](tests/playability/interruptions.mjs) exercised a delayed choice, failed portrait and model downloads, cancellation, retry and thumbnail fallback.
+- [Native Safari](tests/playability/ios/README.md) ran on an iPhone 17 Pro simulator with iOS 26.5 against the public rider release. XCTest confirmed the eleven slots, Liam's locked tribute, Imogen's 3D view and selection, touch controls, sprint, jump, pause and retry. No physical phone or gamepad was available. The simulator establishes behavior and layout. Its timing cannot establish device performance.
 
-### Models and gameplay
+### Models and Gameplay
 
 | Check | Result |
 | --- | --- |
@@ -261,7 +276,7 @@ The [graphics profiler](tests/playability/frame-cost.mjs) measured the revised s
 | High | 1600 × 900 | 3.34 ms | 3.90 ms | 7.72 ms |
 | Ultra | 1920 × 1080 | 4.75 ms | 5.89 ms | 7.81 ms |
 
-### Loading and website checks
+### Loading and Website Checks
 
 The eleven WebP portraits and their thumbnails total about 2.34 MB. They load on demand in the rider menu. The [controlled comparison](tests/playability/delivery.mjs) between the prior game and the initial eleven-rider release used the same 20 Mbps link and 120 ms latency.
 
@@ -272,21 +287,21 @@ The eleven WebP portraits and their thumbnails total about 2.34 MB. They load on
 
 The [public cache check](tests/playability/revisit.mjs) on the final build reached the menu in 6.09 s, then in 2.67 s and 2.68 s on repeat and reload. Both repeat visits reused every versioned resource without transferring its contents. Other first visits took up to 21.42 s. A cold visit still depends substantially on the connection and device.
 
-The final Vercel deployment serves the direct address without a redirect. Compared with the pre-update snapshot, only the game changed in 45 route checks. All 39 other public files matched their SHA-256 digests. Home page captures with a fixed clock and the 38 links matched on desktop and phone. No game reference appeared on those pages or in the sitemap. The page has robots and Googlebot meta directives and the game responses carry `X-Robots-Tag: noindex, nofollow, noarchive`. The 85 verified responses include 15 versioned files for open tabs from the preceding builds. The scoped release procedure is in [deploy/README.md](deploy/README.md).
+The final Vercel deployment serves the direct address without a redirect. Compared with the pre-update snapshot, only the game changed in 45 route checks. All 39 other public files matched their SHA-256 digests. Home page captures with a fixed clock and the 38 links matched on desktop and phone. No game reference appeared on those pages or in the sitemap. The page has robots and Googlebot meta directives and the game responses carry `X-Robots-Tag: noindex, nofollow, noarchive`. The 85 verified responses include 15 versioned files for open tabs from the preceding builds. The scoped release procedure is in [`deploy/README.md`](deploy/README.md).
 
 </details>
 
 <details>
-<summary>Historical checks for the earlier six-rider release</summary>
+<summary>Six-Rider Release</summary>
 
 21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · Website commit [cd80568](https://github.com/KrishMehta/krishvmehta.com/commit/cd805683af77bdcc6acb58267a763479808682af) in the private site repository.
 
-### What was tested
+### Test Coverage
 
 The course tests operate the rider using movement, jump, grip, sprint and other controls. They never set the character's position, write a checkpoint, fill stamina or skip an obstacle. Two different timing methods were used.
 
-* [Real-time runs](tests/playability/realtime.mjs) use the browser's own clock, ordinary Playwright key presses and the visible HUD timer. Practice displays whole seconds, so its test measures the time between rendered frames beginning with the first forward key. The route planner supplies an input schedule. The browser decides what happens to the character. The captures use frames from Chrome's compositor and a copy of the game's stereo output.
-* [Scheduled runs](tools/run-course.mjs) control animation frame intervals and send browser inputs at known offsets. This makes small timing changes reproducible and allows screenshots at specific points. [Controller and touch runs](tests/playability/summit.mjs) send standard gamepad samples and multitouch contacts. These runs establish playability and correctness. Their wall time does not measure rendering speed.
+- [Real-time runs](tests/playability/realtime.mjs) use the browser's own clock, ordinary Playwright key presses and the visible HUD timer. Practice displays whole seconds, so its test measures the time between rendered frames beginning with the first forward key. The route planner supplies an input schedule. The browser decides what happens to the character. The captures use frames from Chrome's compositor and a copy of the game's stereo output.
+- [Scheduled runs](tools/run-course.mjs) control animation frame intervals and send browser inputs at known offsets. This makes small timing changes reproducible and allows screenshots at specific points. [Controller and touch runs](tests/playability/summit.mjs) send standard gamepad samples and multitouch contacts. These runs establish playability and correctness. Their wall time does not measure rendering speed.
 
 | Check | Result |
 | --- | --- |
@@ -304,7 +319,7 @@ The course tests operate the rider using movement, jump, grip, sprint and other 
 
 [Input verification](QA-INPUT.md) includes the detailed run times and expected penalties. The two chimney routes and the two ways up the ramp were also crossed in all four combinations using the fixed-step simulation. The rescue adds 30 seconds. Time Trial charges another ten on a subsequent retry or fall.
 
-### Measured performance
+### Measured Performance
 
 For the [real-time Presentation Day test](tests/playability/realtime.mjs), Chrome 159 opened the public game on an Apple M5 Pro using ANGLE Metal. At 1920 × 1080, Ultra averaged **60.00 FPS** over 3,180 timed play frames. The median and 95th-percentile frame interval was 16.7 ms. The 99th percentile and longest interval were both 16.8 ms. The dragon sequence averaged 60.00 FPS over 631 frames. The run completed in 53.01 seconds with zero rescues or falls. The game’s stopwatch rounds down to whole centiseconds.
 
@@ -321,7 +336,7 @@ The real-time Time Trial at the public URL used 70 keyboard changes including a 
 | High | 1600 × 900 | 3.14 ms | 3.89 ms | 6.56 ms |
 | Ultra | 1920 × 1080 | 5.14 ms | 6.02 ms | 7.47 ms |
 
-### Loading and repeat visits
+### Loading and Repeat Visits
 
 The final release contains 29,405,401 bytes across 38 files. The first screen needs only part of that payload. Desktop and compact devices fetch different texture sizes. The game streams model and texture bundles into memory, checks their contents and retries a failed transfer once. Music, other sounds and additional riders load separately.
 
@@ -336,7 +351,7 @@ A [controlled comparison](tests/playability/delivery.mjs) used the two local web
 | Earlier compact | 112 | 12.98 MB | 7.07 s | 1.22 s |
 | Released compact | 19 | 11.30 MB | 6.72 s | 0.57 s |
 
-### iPhone checks
+### iPhone Checks
 
 [Native Safari tests](tests/playability/ios/README.md) used the iOS 26.5 simulator with an iPhone 17 Pro profile. On a temporary device, XCTest opened the public URL, rotated into landscape, checked the title buttons, tapped Begin and Sprint, and moved the joystick across the log. The pause screen reported Granite Pillars. The test opened Settings, returned, retried the checkpoint and jumped.
 
@@ -344,18 +359,18 @@ Safari with multiple tabs leaves only 292 points of landscape height. This revea
 
 For a separate real-time test, XCTest selected Presentation Day in the simulator's Safari. A local-only driver supplied 68 changes in keyboard input and read the displayed clock. At 874 × 292 on Auto, the rider passed all nine obstacles and all four switchbacks in 53.00 seconds. The browser logged no errors. It averaged **59.90 FPS** over 3,173 measured play frames and 60.00 FPS during the ending. This figure measures the simulator on the M5 Pro. It cannot establish thermal performance, memory limits or frame rates on a physical phone.
 
-### Release isolation
+### Release Isolation
 
 The original website was captured before the first deployment. A separate checkout added the game page, its assets, scoped robot headers and four additional file types restricted to the game directory. The actual Vercel build stays on its existing main-branch integration. The release did not touch DNS, the sitemap, navigation, project listings or footers. No service worker was installed.
 
-* The original production deployment was `ff990a2`. The initial release at `14c6da8` passed the direct-URL checks. Its trailing-slash variant served the game without the equivalent robots header. Follow-up `46afc3a` explicitly covers that form and fixes the short Safari landscape layout. The release at `cd80568` adds packaged artwork, download recovery, versioned caching and refinements to jump control and gamepad navigation.
-* The final deployment `dpl_J11xZmsTXR4B1fT8HM82ysaY8Twa` serves the direct address with HTTP 200, no redirect, no sign-in, both robot meta tags and `X-Robots-Tag: noindex, nofollow, noarchive`. The query-string and trailing-slash variants returned the same page and directives. The HTML file alias redirects to the extensionless address.
-* All 38 public game responses matched their verified build hashes, including the entry point, CSS, JavaScript modules, compressed models, textures, fonts, data, audio and notices. Every game response carried the same robots header. The immutable browser cache rule applies only to the 30 versioned build and art files. Nothing in the existing site links to the game or fetches its assets.
-* [Site checks](tools/site-check.mjs) compared 45 routes. All 39 original response bodies matched SHA-256 exactly. The other existing redirects, query case, 404, MIME types and indexing directives also matched. The home page hash remained `4b4649970bf13519fa43dc74218fb55185f01469652551e65039ab347204c84d`. The sitemap still lists only the homepage and SIBBORK.
-* [Appearance checks](tools/check-appearance.mjs) compared 38 links and full-page screenshots in desktop and phone layouts. The original and published pages differed only in the time displayed on the homepage in the first viewport. Full-page captures under normal hardware acceleration showed slight differences in the resampling of two WebP thumbnails. Their bytes, CSS, layout and links matched. Re-rendering the original verified files and the live site with identical Chrome image decoding and a fixed clock gave pixel-identical full-page screenshots at both sizes.
-* The live Presentation Day recording ran at 60.00 FPS in 1080p Ultra and captured 4,267 compositor frames. There were zero falls, rescues or penalties. The recording includes the in-game sound and summit scene. The shorter edit uses straight cuts and 96 ms audio crossfades. The full 71.05-second MP4 uses 4,263 frames from that capture with no duplicates or interpolation. The 34.08-second highlight uses 2,045. The optional playback guide in the local gallery follows the recorded input schedule and HUD. A Space tap flashes for 180 milliseconds for readability. The downloaded films contain only the game.
+- The original production deployment was `ff990a2`. The initial release at `14c6da8` passed the direct-URL checks. Its trailing-slash variant served the game without the equivalent robots header. Follow-up `46afc3a` explicitly covers that form and fixes the short Safari landscape layout. The release at `cd80568` adds packaged artwork, download recovery, versioned caching and refinements to jump control and gamepad navigation.
+- The final deployment `dpl_J11xZmsTXR4B1fT8HM82ysaY8Twa` serves the direct address with HTTP 200, no redirect, no sign-in, both robot meta tags and `X-Robots-Tag: noindex, nofollow, noarchive`. The query-string and trailing-slash variants returned the same page and directives. The HTML file alias redirects to the extensionless address.
+- All 38 public game responses matched their verified build hashes, including the entry point, CSS, JavaScript modules, compressed models, textures, fonts, data, audio and notices. Every game response carried the same robots header. The immutable browser cache rule applies only to the 30 versioned build and art files. Nothing in the existing site links to the game or fetches its assets.
+- [Site checks](tools/site-check.mjs) compared 45 routes. All 39 original response bodies matched SHA-256 exactly. The other existing redirects, query case, 404, MIME types and indexing directives also matched. The home page hash remained `4b4649970bf13519fa43dc74218fb55185f01469652551e65039ab347204c84d`. The sitemap still lists only the homepage and SIBBORK.
+- [Appearance checks](tools/check-appearance.mjs) compared 38 links and full-page screenshots in desktop and phone layouts. The original and published pages differed only in the time displayed on the homepage in the first viewport. Full-page captures under normal hardware acceleration showed slight differences in the resampling of two WebP thumbnails. Their bytes, CSS, layout and links matched. Re-rendering the original verified files and the live site with identical Chrome image decoding and a fixed clock gave pixel-identical full-page screenshots at both sizes.
+- The live Presentation Day recording ran at 60.00 FPS in 1080p Ultra and captured 4,267 compositor frames. There were zero falls, rescues or penalties. The recording includes the in-game sound and summit scene. The shorter edit uses straight cuts and 96 ms audio crossfades. The full 71.05-second MP4 uses 4,263 frames from that capture with no duplicates or interpolation. The 34.08-second highlight uses 2,045. The optional playback guide in the local gallery follows the recorded input schedule and HUD. A Space tap flashes for 180 milliseconds for readability. The downloaded films contain only the game.
 
-### Environment and limits
+### Environment and Limits
 
 A physical handset and hardware gamepad were unavailable. The controller tests use the browser's standard mapping. The iOS results are simulated. A full native Safari run on macOS was unavailable. Its automation driver required a browser setting that was left unchanged, and the desktop was locked during the native UI check. Xcode completed its first-launch component setup when the simulator tools started. Both temporary iPhone simulators were removed after testing. Browser timing and visual checks cannot substitute for a panel of human players. The cross-browser keyboard, touch and controller routes are automated through game controls.
 

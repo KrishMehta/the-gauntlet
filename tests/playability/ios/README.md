@@ -1,10 +1,18 @@
 # Mobile Safari on the iOS Simulator
 
-The native XCTest script opens the public game, rotates Safari into landscape, checks all eleven riders and Liam’s locked tribute, cycles through all three 3D views of Xaden, returns to his portrait, previews and turns Imogen in 3D, selects her, taps Begin, toggles Sprint, drives the touch stick, pauses at Granite Pillars, opens Settings, retries and jumps. Xcode saves screenshots as test attachments. This is a user interface test for a disposable simulated iPhone. Use a fresh simulator to avoid touching an existing device's browsing data.
+Use a fresh iPhone simulator to test the public game in landscape without touching an existing device's browsing data. The [XCTest script](Checks/Test.swift) checks the following actions.
+
+- Open Safari, rotate into landscape and check all eleven rider slots and Liam's locked tribute.
+- Cycle through Xaden's three 3D views, return to his portrait, turn Imogen in 3D and select her.
+- Tap **Begin**, toggle **Sprint** and use the touch stick to reach Granite Pillars. Pause, open **Settings**, retry and jump.
+
+## Requirements
 
 The release was checked with Xcode 27.3, XcodeGen 2.45.4 and an iPhone 17 Pro simulator running iOS 26.5. Use a configured Xcode installation with that runtime already available. On a Mac with a pending Xcode update, invoking `simctl` can run Apple's first-launch component setup.
 
-From the project root, choose a fresh directory under `.work`. Copying keeps all Xcode build output out of the source tree.
+## Run the Test
+
+Run these commands from the project root in Bash or Zsh. The copy under `.work/` keeps the Xcode project and build output out of the source tree. Keep the terminal open for cleanup.
 
 ```sh
 mkdir -p .work
@@ -20,19 +28,31 @@ xcodebuild -project Mountain.xcodeproj -scheme Checks -derivedDataPath Build \
 xcrun xcresulttool export attachments --path public.xcresult --output-path Shots
 ```
 
+Xcode saves the screenshots as attachments in `public.xcresult`. The last command exports them to `Shots/` inside the temporary directory.
+
 For a second check with a tab bar, open a second test page in this same disposable simulator and repeat with a new result bundle. This reduces Safari's visible landscape height by 46 points.
 
-## Optional frame measurement
+## Measure Frame Times
 
-In a separate terminal, from the project root, run `SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs` against a website build. In the scratch copy of `project.yml`, replace the URL with the loopback address printed by this command. Regenerate the Xcode project and repeat the test using a new result bundle. Use `SITE` pointing at the root of a build with `the-gauntlet.html` and `assets/the-gauntlet`.
+1. Build the [website](../../../deploy/README.md). Set `SITE` to the directory containing `the-gauntlet.html` and `assets/the-gauntlet/`.
+2. In a separate terminal, start the local server from the project root.
 
-After a full run the native checks open the dragon view, switch from Tairn to Andarna, change the framing and replay the landing. This part of the test uses the default rider on a fresh profile.
+   ```sh
+   SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs
+   ```
 
-After reaching the chimney the driver waits for the brace prompt before alternating sides. It uses the leap prompt at the top of the ramp so a rope penalty cannot trigger the jump early.
+3. Set `MOUNTAIN_URL` in the temporary copy of `project.yml` to the loopback address printed by the server.
+4. In the original terminal, regenerate the Xcode project and repeat the test with a new result bundle. Use a fresh profile to start with the default rider.
 
-The local benchmark route adds a test driver to the HTML in memory. XCUITest taps Presentation Day, then the driver reads the visible timer and sends keyboard events through the full run. If the wheel prompt says to step up to the gold strip, it moves closer before jumping. It reports animation frame intervals, obstacles and finish state to the loopback server. It does not set the game state or modify the application modules. Results go to `.work/iphone/benchmark.json` by default. Set `BENCH_DIR` to store results in a separate test directory. Measurements reflect the simulator's host GPU.
+The local server adds a test driver to the HTML in memory. XCUITest taps **Presentation Day**. The driver reads the visible timer and sends keyboard events through the full run. It follows the gold strip prompt before jumping in the wheel, waits for the brace prompt before alternating sides in the chimney and uses the leap prompt at the ramp so a rope penalty cannot trigger an early jump.
 
-When done, remove only the temporary device that was created above.
+After the run, the native checks open the dragon view, switch from Tairn to Andarna, change the framing and replay the landing. The driver never sets the game state or modifies the application modules.
+
+The server writes frame intervals, obstacles and finish state to `.work/iphone/benchmark.json` by default. Set `BENCH_DIR` to change the output directory. The measurements reflect the simulator's host GPU.
+
+## Cleanup
+
+In the original terminal, remove only the temporary simulator created for this test.
 
 ```sh
 xcrun simctl shutdown "$device"

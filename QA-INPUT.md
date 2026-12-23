@@ -1,10 +1,26 @@
-# Public input checks
+# Player Input Tests
 
 These tests drive a local production build of `/the-gauntlet` through player controls. They read the HUD, rendered view, score and run records. They never inject positions, set checkpoints or write saves.
 
-## Five ascents in Chrome
+## Run Locally
 
-On 21 December 2026 the [summit suite](tests/playability/summit.mjs) completed four full runs in Chrome 159. Each run started in the main menu with a fresh browser context. Each reached the dragon sequence and set a personal best without a fall or restart. No page errors, console errors, failed responses or requests outside the game path were observed.
+Install the project dependencies with `npm ci`. Use Google Chrome and the Firefox and WebKit binaries that match Playwright. Set `PLAYWRIGHT_BROWSERS_PATH` for a custom browser cache.
+
+```sh
+npm run build
+node tests/playability/inputs.mjs
+QA_PART=penalties node tests/playability/inputs.mjs chrome-keys chrome-pad chrome-touch
+node --import tsx tests/playability/summit.mjs
+```
+
+- **Input tests.** Pass profile names such as `webkit-keys`, `firefox-pad` or `chrome-touch` to the [runner](tests/playability/inputs.mjs). Set `QA_PART=menu` for [device checks](tests/playability/edges.mjs) and menus, or `QA_PART=course` for movement and modes.
+- **Summit tests.** Pass `pad`, `touch`, `pad-side` or `touch-side` to the summit runner. Set `QA_PHOTOS=0` to skip intermediate screenshots. Set `QA_STRIDE` (1 to 12) to limit the number of simulation ticks per frame.
+
+Each input profile writes screenshots and a JSON report to `tests/playability/output/`. Git ignores this directory. The summit runner writes HUD samples, screenshots and reports to the `summit/` subdirectory. Failures return a nonzero status.
+
+## Five Ascents in Chrome
+
+On 21 December 2026, the [summit suite](tests/playability/summit.mjs) completed four full runs in Chrome 159. Each run started in the main menu with a fresh browser context. Each reached the dragon sequence and set a personal best without a fall or restart. No page errors, console errors, failed responses or requests outside the game path were observed.
 
 | Controls | Mode | Chimney and ramp | Running time | Penalty | Recorded total |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -17,9 +33,11 @@ The suite checks all five ascent titles, all nine obstacle names, the balance in
 
 The first test on an 844 × 390 landscape screen exposed a layout issue in the Time Trial results. The compact layout now fits the clock, all five splits and all three choices in view. The screen still scrolls if the available space is smaller.
 
-The [route planner](tools/route.ts) supplies input times offline. The [frame scheduler](tools/run-course.mjs) advances animation callbacks in steps of up to four simulation ticks at 120 Hz, stopping at input changes and observations. Controller runs provide standard gamepad samples through `navigator.getGamepads()` at 1152 × 720. Chrome touch runs send browser-level contacts through `Input.dispatchTouchEvent`. The left finger steers while the right taps sprint, grip, jump or dagger. The game clock starts with the first movement, two ticks after mode selection on controller. The reported times measure the scripted routes, without measuring human performance or native frame rates.
+The [route planner](tools/route.ts) supplies input times offline. The [frame scheduler](tools/run-course.mjs) advances animation callbacks in steps of up to four simulation ticks at 120 Hz, stopping at input changes and observations.
 
-## Real-time controls and menus
+Controller runs provide standard gamepad samples through `navigator.getGamepads()` at 1152 × 720. Chrome touch runs send browser-level contacts through `Input.dispatchTouchEvent`. The left finger steers while the right taps sprint, grip, jump or dagger. The game clock starts with the first movement, two ticks after mode selection on controller. The times describe the scripted routes. Human performance and native frame rates were outside the scope of this test.
+
+## Real-Time Controls and Menus
 
 The [live input suite](tests/playability/inputs.mjs) exercises the first ascent, all three modes, menus and persistence using the browser's ordinary animation clock.
 
@@ -37,18 +55,22 @@ The [input adapters](tests/playability/devices.mjs) substitute only `navigator.g
 
 [Course checks](tests/playability/course.mjs) cover sprinting across the rotating log, unlocking Granite Pillars, catching and climbing the quarry rope, pulling up from a ledge, dropping, automatic recovery and restarting. Presentation Day rejects checkpoint retries and ends on an uncaught fall. Time Trial adds ten seconds per retry or fall. The suite reloads the page to verify statistics and unlocked starts.
 
-[Menu checks](tests/playability/menu.mjs) cover the eleven rider slots, the locked bonus, portrait and 3D controls, five graphics choices, sensitivity, inversion, reduced motion, guidance, the ghost preference, four volume controls, mute and persistence. Muted startup makes no audio requests. Keyboard and touch tests open the actual credits file. The [bonus rider test](tests/playability/roster.mjs) uses fresh browser storage to compare a final-checkpoint Practice finish with a complete Time Trial. It selects Liam after reloading, then plays a Presentation Day run with him. Run it with `npm run test:roster` after building. The [harness](tests/playability/harness.mjs) compares screenshots before and after rotating and recentering the camera, and checks for console errors, failed responses and requests outside the game path.
+[Menu checks](tests/playability/menu.mjs) cover the eleven rider slots, the locked bonus, portrait and 3D controls, five graphics choices, sensitivity, inversion, reduced motion, guidance, the ghost preference, four volume controls, mute and persistence. Muted startup makes no audio requests. Keyboard and touch tests open the actual credits file.
 
-### Fixes retested
+The [bonus rider test](tests/playability/roster.mjs) uses fresh browser storage to compare a final-checkpoint Practice finish with a complete Time Trial. It selects Liam after reloading, then plays a Presentation Day run with him. Run it with `npm run test:roster` after building.
 
-* Chrome pointer lock no longer conflicts with pointer capture.
-* Space on Begin or Resume no longer jumps. Resuming with B keeps the rider on the rope. A later deliberate drop still works.
-* Page Up, Page Down and the controller's right stick scroll the lower part of Run records.
-* An input check in Firefox caught a double step from Medium to Ultra while changing graphics quality. D-pad and stick directions now repeat only where useful. On Chrome, Firefox and WebKit, holding a direction for 950 ms advanced one graphics level and flipped one toggle. All 20 Firefox gamepad checks passed on the retest.
-* The touch timer now clears the camera button by 12 pixels in both landscape sizes and 8 pixels in portrait.
-* A follow-up Chrome test verified that an interrupted touch clears the joystick. Switching to keyboard clears both active touch toggles. Mobile help now directs players to Pause to retry.
+The [harness](tests/playability/harness.mjs) compares screenshots before and after rotating and recentering the camera, and checks for console errors, failed responses and requests outside the game path.
 
-### Timed rope recovery
+### Regression Checks
+
+- Chrome pointer lock no longer conflicts with pointer capture.
+- Space on Begin or Resume no longer jumps. Resuming with B keeps the rider on the rope. A later deliberate drop still works.
+- Page Up, Page Down and the controller's right stick scroll the lower part of Run records.
+- An input check in Firefox caught a double step from Medium to Ultra while changing graphics quality. D-pad and stick directions now repeat only where useful. On Chrome, Firefox and WebKit, holding a direction for 950 ms advanced one graphics level and flipped one toggle. All 20 Firefox gamepad checks passed on the retest.
+- The touch timer now clears the camera button by 12 pixels in both landscape sizes and 8 pixels in portrait.
+- A follow-up Chrome test verified that an interrupted touch clears the joystick. Switching to keyboard clears both active touch toggles. Mobile help now directs players to Pause to retry.
+
+### Timed Rope Recovery
 
 In a separate Chrome run, each input profile caught the starting rope and then dropped. The Presentation Day summary charged exactly 30 seconds. Time Trial charged 40 seconds including the fall.
 
@@ -58,28 +80,13 @@ In a separate Chrome run, each input profile caught the starting rope and then d
 | Controller samples | 00:02.60 | 00:32.60 | 00:42.64 |
 | Emulated touch | 00:02.65 | 00:32.65 | 00:42.68 |
 
-## Timing and recovery
+## Timing and Recovery
 
 [Guidance tests](tests/guidance.test.ts) cover 315 wheel exits at different starting angles, reaction times and offsets between pressing Jump and moving forward. A rider at rest can supply direction for the first 90 milliseconds of a vertical jump. The horizontal push is applied once. Height is unaffected. Another 192 approaches check the corresponding stationary launches from granite and moving iron. The chimney now gives a direction when the rider stops against the face of a wall.
 
 [Clearance tests](tests/clearance.test.ts) replay a sprint around the outside of the wheel at 66 different phases. The rider cannot grab through its spokes. The test also reaches the outside rescue rope, climbs to the exit and verifies the 30-second cost.
 
 [Interrupted transfer tests](tests/playability/interruptions.mjs) return short responses to a disposable browser on loopback. These checks exercise the automatic retry, missing leather textures, early scene failure, reloading, the selection of a new rider before an old response arrives, cancellation and reloading a failed portrait. The deliberate failures log their expected load errors. Normal runs check for zero errors.
-
-## Run locally
-
-Use the project's dependencies, Google Chrome and the Firefox and WebKit binaries matching Playwright. Set `PLAYWRIGHT_BROWSERS_PATH` for a custom browser cache.
-
-```sh
-npm run build
-node tests/playability/inputs.mjs
-QA_PART=penalties node tests/playability/inputs.mjs chrome-keys chrome-pad chrome-touch
-node --import tsx tests/playability/summit.mjs
-```
-
-[The runner](tests/playability/inputs.mjs) accepts names such as `webkit-keys`, `firefox-pad` or `chrome-touch`. Use `QA_PART=menu` for [device checks](tests/playability/edges.mjs) and menus, or `QA_PART=course` for movement and modes. Each profile writes screenshots and a JSON report under `tests/playability/output/`, ignored by Git. Failures return a nonzero status.
-
-The summit runner accepts `pad`, `touch`, `pad-side` or `touch-side`. It saves HUD samples, screenshots and reports under `tests/playability/output/summit/`. Set `QA_PHOTOS=0` to skip intermediate screenshots, or `QA_STRIDE` from 1 to 12 to adjust the maximum number of simulation ticks per frame.
 
 ## Limits
 
