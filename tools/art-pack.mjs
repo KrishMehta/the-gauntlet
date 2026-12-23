@@ -85,6 +85,8 @@ export function assembleArt(dir = 'public') {
     const raw = Buffer.concat(keys.map(k => arrange(k, contents.get(k))));
     const gzip = keys.some(k => k.endsWith('.glb') || k.endsWith('.bin'));
     const body = gzip ? gzipSync(raw, { level: 9 }) : raw;
+    // Keep the macOS gzip OS byte from the original release so Linux produces the same URLs.
+    if (gzip) body[9] = 19;
     const tag = createHash('sha256').update(body).digest('hex').slice(0, 16);
     const file = 'packs/' + name + (part ? '-' + part : '') + '-' + tag + '.bin';
     const pack = { file, bytes: body.length, gzip, members: keys.map(k => [k, contents.get(k).length]) };
