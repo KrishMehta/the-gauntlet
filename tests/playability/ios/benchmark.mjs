@@ -11,7 +11,7 @@ import { codes } from '../../../tools/run-course.mjs';
 import { host } from '../../../tools/browser.mjs';
 import { game } from '../../../tools/game-paths.mjs';
 
-const root = resolve(process.env.SITE || '.work/site/dist');
+const root = resolve(process.env.SITE || '../krishvmehta.com/dist');
 const html = readFileSync(resolve(root, game.page), 'utf8');
 const intro = 330;
 const { inputs, done } = plan({ mode: 'presentation', intro, simple: true, barTime: 0.46, orbTime: 0.538 });

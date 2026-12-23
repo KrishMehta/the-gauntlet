@@ -10,7 +10,7 @@ import { plan } from '../../tools/route.ts';
 
 assert.ok(process.argv[2], 'Pass a clean build of a previous game release');
 const old = await host(resolve(process.argv[2]));
-const current = await host(resolve(process.env.SITE || '.work/site/dist'));
+const current = await host(resolve(process.env.SITE || '../krishvmehta.com/dist'));
 const origin = new URL(current.url).origin;
 const { page, go, close, errors, requests } = await setup({ url: old.url, init: controlled });
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('gauntlet.v1')));

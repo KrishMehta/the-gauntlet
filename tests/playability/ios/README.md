@@ -38,7 +38,7 @@ For a second check with a tab bar, open a second test page in this same disposab
 2. In a separate terminal, start the local server from the project root.
 
    ```sh
-   SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs
+   SITE=../krishvmehta.com/dist node --import tsx tests/playability/ios/benchmark.mjs
    ```
 
 3. Set `MOUNTAIN_URL` in the temporary copy of `project.yml` to the loopback address printed by the server.
