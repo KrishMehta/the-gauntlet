@@ -2,5 +2,9 @@ import SwiftUI
 
 @main
 struct Host: App {
-    var body: some Scene { WindowGroup { EmptyView() } }
+    var body: some Scene {
+        WindowGroup {
+            EmptyView()
+        }
+    }
 }
