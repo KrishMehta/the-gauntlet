@@ -1,14 +1,22 @@
+# Dependencies and build output
 node_modules/
 dist/
-.work/
 .vercel/
-.*.local
-.env*
-*.pem
-*.key
-.DS_Store
 __pycache__/
 *.pyc
 .cache/
 
+# Local work, reference images and exports
+.work/
+/generated_images/
 showcase/
+
+# Editor and system files
+/.idea/
+.DS_Store
+
+# Local configuration and keys
+.*.local
+.env*
+*.pem
+*.key
