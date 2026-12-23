@@ -5,6 +5,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {chromium} from 'playwright'
+import {referencesGame} from './game-paths.mjs'
 const task=process.argv[2],baseline=process.argv[3]
 assert.ok(task==='before'||task==='after'||task==='verify'&&baseline)
 const replay=task==='verify'
@@ -22,7 +23,7 @@ try{
   for(const [name,width,height] of [['desktop',1440,950],['phone',393,852]]){
     const page=await browser.newPage({viewport:{width,height},colorScheme:'light',reducedMotion:'reduce',deviceScaleFactor:1,isMobile:name==='phone',hasTouch:name==='phone'})
     await page.clock.setFixedTime(new Date('2026-12-21T11:00:00Z'))
-    page.on('request',r=>{if(r.url().includes('fourth-wing'))issues.push('game request '+r.url())})
+    page.on('request',r=>{if(referencesGame(r.url()))issues.push('game request '+r.url())})
     page.on('pageerror',e=>issues.push(String(e)))
     const address='https://krishvmehta.com/'
     if(replay&&stage==='before'){
@@ -43,7 +44,7 @@ try{
     await page.evaluate(()=>Promise.all([...document.images].map(i=>{i.loading='eager';return i.decode().catch(()=>{})})))
     await page.waitForTimeout(350)
     const links=await page.evaluate(()=>Array.from(document.links,l=>[l.innerText,l.getAttribute('href')]))
-    assert.ok(!JSON.stringify(links).includes('fourth-wing'))
+    assert.ok(!referencesGame(JSON.stringify(links)))
     const view=await page.screenshot({path:dir+'/'+name+'.png',animations:'disabled',fullPage:true})
     writeFileSync(dir+'/'+name+'.json',JSON.stringify(links,null,2))
     if(stage==='after'){

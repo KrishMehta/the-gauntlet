@@ -24,7 +24,7 @@ For a second check with a tab bar, open a second test page in this same disposab
 
 ## Optional frame measurement
 
-In a separate terminal, from the project root, run `SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs` against a website build. In the scratch copy of `project.yml`, replace the URL with the loopback address printed by this command. Regenerate the Xcode project and repeat the test using a new result bundle. Use `SITE` pointing at the root of a build with `fourth-wing.html` and `assets/fourth-wing`.
+In a separate terminal, from the project root, run `SITE=.work/site/dist node --import tsx tests/playability/ios/benchmark.mjs` against a website build. In the scratch copy of `project.yml`, replace the URL with the loopback address printed by this command. Regenerate the Xcode project and repeat the test using a new result bundle. Use `SITE` pointing at the root of a build with `the-gauntlet.html` and `assets/the-gauntlet`.
 
 After a full run the native checks open the dragon view, switch from Tairn to Andarna, change the framing and replay the landing. This part of the test uses the default rider on a fresh profile.
 

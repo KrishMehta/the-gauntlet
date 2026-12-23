@@ -1,6 +1,6 @@
 # Public input checks
 
-These tests drive a local production build of `/fourth-wing` through player controls. They read the HUD, rendered view, score and run records. They never inject positions, set checkpoints or write saves.
+These tests drive a local production build of `/the-gauntlet` through player controls. They read the HUD, rendered view, score and run records. They never inject positions, set checkpoints or write saves.
 
 ## Five ascents in Chrome
 
@@ -23,7 +23,7 @@ The [route planner](tools/route.ts) supplies input times offline. The [frame sch
 
 The [live input suite](tests/playability/inputs.mjs) exercises the first ascent, all three modes, menus and persistence using the browser's ordinary animation clock.
 
-All nine browser and input profiles passed on 21 December 2026. The local production bundle at `/fourth-wing` passed 172 checks including input switching, followed by nine checks in the separate penalty runs. These totals include repeated checks across profiles. The harness found no page errors, console errors, failed HTTP responses or requests outside the game path in these runs.
+All nine browser and input profiles passed on 21 December 2026. The local production bundle passed 172 checks including input switching, followed by nine checks in the separate penalty runs. These totals include repeated checks across profiles. The harness found no page errors, console errors, failed HTTP responses or requests outside the game path in these runs.
 
 | Browser | Keyboard and mouse | Standard gamepad samples | Emulated touch |
 | --- | --- | --- | --- |

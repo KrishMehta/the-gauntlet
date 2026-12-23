@@ -59,7 +59,9 @@ for(const phone of [false,true]){
       assert.ok(ticks.every((t,i)=>!i||t[1]>=ticks[i-1][1]))
       assert.ok(ticks.length>20)
       assert.ok(http<=24)
-      assert.ok(resources.every(([url])=>url.startsWith('/assets/fourth-wing/')))
+      // A comparison can include a snapshot from before the URL change.
+      const base='/assets'+new URL(local.url).pathname+'/'
+      assert.ok(resources.every(([url])=>url.startsWith(base)))
       assert.ok(resources.every(([url])=>!url.includes('/sounds/')))
     }
     await shot(label+'-home')

@@ -1,17 +1,19 @@
 # Releasing only the game
 
-The production site is an existing static Vercel project, `krishvmehta-com`, linked to the private repository `KrishMehta/krishvmehta.com` on `main`. Its clean URL setting serves `fourth-wing.html` at [the direct game address](https://krishvmehta.com/fourth-wing). The domain, DNS, deployment branch settings, sitemap, root robots file and existing HTML stay in place.
+The production site is an existing static Vercel project, `krishvmehta-com`, linked to the private repository `KrishMehta/krishvmehta.com` on `main`. Its clean URL setting serves `the-gauntlet.html` at [the direct game address](https://krishvmehta.com/the-gauntlet). The domain, DNS, deployment branch settings, sitemap, root robots file and existing HTML stay in place.
 
-The site repository carries only the built game, scoped headers and a small change to the static asset allowlist. The separate TypeScript source checkout contains the test harnesses and offline art tools. The game has no public source maps, test entry points, external runtime downloads, or service worker.
+The site repository carries only the built game, scoped redirects and headers, and a small change to the static asset allowlist. The separate TypeScript source checkout contains the test harnesses and offline art tools. The game has no public source maps, test entry points, external runtime downloads, or service worker.
 
 ## Release layout
 
 | Website location | Source |
 | --- | --- |
-| `fourth-wing.html` | `.work/release/index.html`, including robots and Googlebot directives |
-| `assets/fourth-wing/` | All other files from `.work/release/` |
+| `the-gauntlet.html` | `.work/release/index.html`, including robots and Googlebot directives |
+| `assets/the-gauntlet/` | All other files from `.work/release/` |
 | `scripts/build.mjs` | Preserve existing allowlist, add BIN, GLB, MJS and MP3 only within the game path. Check ES module syntax without executing game logic. |
 | `vercel.json` | Apply `X-Robots-Tag: noindex, nofollow, noarchive` to the direct page, its trailing-slash form, the HTML alias and game assets only. Set one-year immutable browser caching only on versioned files in the game’s `build/` and `packs/` subdirectories. |
+
+The [shared path definitions](../tools/game-paths.mjs) derive the current route and asset directory from the npm package name. The website permanently redirects the previous page, its slash and HTML variants, and requests under the old asset path. The domain and storage keys stay the same, so players keep their progress. The stage script checks these redirects against the website configuration.
 
 The [integration diff](site.patch) records the website configuration changes against `ff990a2`. It is already part of the game release. Do not apply it a second time.
 
@@ -45,7 +47,13 @@ SITE=.work/site/dist node --import tsx tests/playability/session.mjs
 
 The stage script checks the repository, validates the asset subtree, saves the previous game under `.work/previous-bundles/`, builds the site and hashes the public files. It performs no push. The standard browser suites require Chrome, Firefox and WebKit as described in [QA-INPUT.md](../QA-INPUT.md).
 
-The [carry-forward script](../tools/carry-forward.mjs) preserves the immutable build and asset URLs used by the previous live entry point. An open tab can still request a different rider during deployment. Only files reachable from that page are carried forward and an existing URL must contain identical bytes. The new page requests only its own dependencies. Omit this step on an initial release. The dragon release retains old URLs for tabs opened from the four previous builds. To reproduce it, run the script on the built sites at `7c7e193`, `62e3e92`, `6a3b3f5` and `cd80568` after `npm run build:website` and before staging. Keep any build under active test on disk unchanged until its test completes. Each upgrade can be reproduced with `SITE=.work/site/dist node --import tsx tests/playability/upgrade.mjs path/to/previous/dist`.
+The [carry-forward script](../tools/carry-forward.mjs) keeps the immutable dependencies of the previous live page available to open tabs. For example, a player can still request a new rider during deployment. Files at an existing immutable URL must be byte-identical. Omit this step on an initial release.
+
+For the [URL change](https://github.com/KrishMehta/krishvmehta.com/commit/defae126aac7e15dc32fad1b1b41eeac74302bfa), the script keeps all previously supported build and pack files from the last site at the old address. To reproduce that release, pass the built site at `644cc35` to the script after `npm run build:website` and before staging. Keep that build unchanged until the upgrade test finishes.
+
+```sh
+SITE=.work/site/dist node --import tsx tests/playability/upgrade.mjs path/to/previous/dist
+```
 
 Before publishing, check the live project and branch again. Inspect the diff and make a fresh local clone of the candidate commit. Run the site build and tests there and use `node tools/release-check.mjs path/to/clean/dist`. A real checkout respects the website's existing CRLF rule for its DM Sans license. Publish through the existing main-branch integration only after verifying that the site has not changed in the meantime. Keep the website source checkout separate from the game release clone.
 
@@ -55,8 +63,8 @@ After Vercel marks the new deployment ready and assigns the domain, compare the 
 node tools/site-check.mjs post .work/site/dist
 node tools/release-check.mjs --live
 node tools/check-appearance.mjs verify .work/site/dist
-URL=https://krishvmehta.com/fourth-wing node tests/playability/revisit.mjs
-URL=https://krishvmehta.com/fourth-wing node --import tsx tests/playability/session.mjs
+URL=https://krishvmehta.com/the-gauntlet node tests/playability/revisit.mjs
+URL=https://krishvmehta.com/the-gauntlet node --import tsx tests/playability/session.mjs
 ```
 
 The site check compares the 39 original assets with the baseline. The appearance check renders the verified original homepage and its live counterpart under identical browser conditions. The release checker verifies the robots headers and confirms that the long cache lifetime applies only to content-addressed game files. The game entry point stays revalidatable. The website build emits no raw level editor, simulation test or recording tools.

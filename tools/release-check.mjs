@@ -6,16 +6,17 @@ import {join,relative,resolve} from 'node:path'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {request} from 'playwright'
+import {game,legacy,pageSuffixes,referencesGame} from './game-paths.mjs'
 
 const live=process.argv[2]==='--live'
 const site=resolve(!live&&process.argv[2]||'.work/site/dist')
 const release=resolve('.work/release')
-const root='assets/fourth-wing/'
+const root=game.assets+'/'
 const origin='https://krishvmehta.com'
 const digest=data=>createHash('sha256').update(data).digest('hex')
 const scan=dir=>readdirSync(dir,{recursive:true,withFileTypes:true}).filter(p=>p.isFile()).map(p=>relative(dir,join(p.parentPath,p.name))).sort()
 const list=scan(release)
-const page='fourth-wing.html'
+const page=game.page
 const filename=file=>file==='index.html'?page:root+file
 const html=readFileSync(join(release,'index.html'),'utf8')
 for(const name of ['robots','googlebot'])assert.ok(html.includes('<meta name="'+name+'" content="noindex, nofollow, noarchive">'))
@@ -39,7 +40,7 @@ if(!live){
     const route='/'+file.replace(/^index\.html$/,'').replace(/\.html$/,'')
     const content=readFileSync(join(site,file))
     assert.equal(digest(content),baseline[route]?.hash,file)
-    if(/\.(?:html|css|js|json|xml|txt)$/.test(file))assert.ok(!content.toString().includes('fourth-wing'),file+' references the game')
+    if(/\.(?:html|css|js|json|xml|txt)$/.test(file))assert.ok(!referencesGame(content.toString()),file+' references the game')
   }
   assert.deepEqual(scan(join(site,root)),list.filter(f=>f!=='index.html'))
   console.log(original.length,'existing files match the production baseline with zero game references')
@@ -51,7 +52,7 @@ async function check(){
  while(queue.length){
    const file=queue.shift()
    const path=filename(file)
-   const route=path===page?'/fourth-wing':'/'+path
+   const route=path===page?game.route:'/'+path
    const expected=readFileSync(join(release,file))
    try{
      let body
@@ -80,7 +81,7 @@ await Promise.all(Array.from({length:4},check))
 if(http){
   if(issues.length)console.log('File issues',issues.slice(0,5))
   for(const suffix of ['?direct=1','/','/?direct=1','.html','.html/']){
-    const res=await http.get('/fourth-wing'+suffix,{maxRedirects:0})
+    const res=await http.get(game.route+suffix,{maxRedirects:0})
     if(suffix[0]==='?'){
       assert.equal(res.status(),200)
       assert.equal(digest(await res.body()),digest(Buffer.from(html)))
@@ -90,16 +91,29 @@ if(http){
       for(const k of directives)assert.ok(res.headers()['x-robots-tag']?.includes(k),suffix+' missing '+k)
     }else {
       assert.ok([301,302,307,308].includes(res.status()))
-      assert.equal(new URL(res.headers().location,origin).href,origin+'/fourth-wing')
+      assert.equal(new URL(res.headers().location,origin).href,origin+game.route)
     }
     console.log('Variant',suffix,res.status(),res.headers().location||'game')
   }
+  // Check forwarded bookmarks, including query strings and old .html links.
+  for(const suffix of pageSuffixes){
+    const res=await http.get(legacy.route+suffix+'?direct=1',{maxRedirects:3})
+    assert.equal(res.url(),origin+game.route+'?direct=1')
+    assert.equal(res.status(),200)
+    assert.equal(digest(await res.body()),digest(Buffer.from(html)))
+  }
+  for(const file of ['credits.txt',list.find(f=>f.startsWith('packs/'))]){
+    const res=await http.get('/'+legacy.assets+'/'+file,{maxRedirects:0})
+    assert.equal(res.status(),308)
+    assert.equal(new URL(res.headers().location,origin).href,origin+'/'+root+file)
+  }
+  console.log('Verified previous bookmarks and asset redirects')
   mkdirSync('.work/post',{recursive:true})
   writeFileSync('.work/post/game.json',JSON.stringify(results,null,2))
   await http.dispose()
 }
 if(issues.length)console.log('First errors',issues.slice(0,5))
 assert.equal(issues.length,0)
-console.log('Verified',list.length,'isolated files at',live?origin+'/fourth-wing':site,
+console.log('Verified',list.length,'isolated files at',live?origin+game.route:site,
    list.reduce((n,p)=>n+readFileSync(join(release,p)).length,0),'bytes')
-if(live)console.log(results['/fourth-wing'])
+if(live)console.log(results[game.route])

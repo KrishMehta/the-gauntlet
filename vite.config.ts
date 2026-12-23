@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 
+import {game} from './tools/game-paths.mjs'
 import {artPlugin,assembleArt} from './tools/art-pack.mjs'
 
 export default defineConfig(({mode})=>{
@@ -8,7 +9,7 @@ export default defineConfig(({mode})=>{
   publicDir:art?false:'public',
   plugins:art?[artPlugin(art)]:[],
   define:{__ART_PACKS__:JSON.stringify(art?.index??[])},
-  base: mode==='website'?'/assets/fourth-wing/':'/fourth-wing/',
+  base: mode==='website'?'/'+game.assets+'/':game.route+'/',
   build: {
     outDir: mode==='website'?'.work/release':'dist',
     target: 'es2022',

@@ -183,7 +183,7 @@ export class Session {
 
   checkResources() {
     const prefix=this.url+'/'
-    const assets=new URL('/assets/fourth-wing/',this.url).href
+    const assets=new URL('/assets/the-gauntlet/',this.url).href
     const unrelated=this.session.requests.filter(u=>/^https?:/.test(u)&&u!==this.url&&!u.startsWith(prefix)&&!u.startsWith(assets))
     assert.deepEqual(unrelated,[],'Unexpected network request outside game path')
     assert.deepEqual(this.session.errors,[],'Browser errors')

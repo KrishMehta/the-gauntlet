@@ -152,7 +152,7 @@ for (const name of browsers) {
     assert.equal(fetches.length,5)
     for (const [code,path] of fetches) {
       assert.equal(code,200)
-      assert.ok(path.startsWith('/fourth-wing/sounds/'))
+      assert.ok(path.startsWith('/the-gauntlet/sounds/'))
     }
     assert.deepEqual(failures,[])
     const row = {name, version:browser.version(), assets:high.assets, right, left, memoryMB:Math.round(memory/100000)/10}

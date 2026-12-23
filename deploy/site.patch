@@ -1,5 +1,5 @@
 diff --git a/scripts/build.mjs b/scripts/build.mjs
-index c23fad5..14c2adf 100644
+index c23fad5..55627a4 100644
 --- a/scripts/build.mjs
 +++ b/scripts/build.mjs
 @@ -1,6 +1,7 @@
@@ -23,7 +23,7 @@ index c23fad5..14c2adf 100644
      const path = dir ? dir + '/' + entry.name : entry.name;
      if (entry.isDirectory() && (dir || path === 'assets')) collect(path);
 -    if (entry.isFile() && (dir ? asset : rootFile).test(entry.name)) files.add(path);
-+    const game = path.startsWith('assets/fourth-wing/') && gameAsset.test(entry.name);
++    const game = path.startsWith('assets/the-gauntlet/') && gameAsset.test(entry.name);
 +    if (entry.isFile() && (game || (dir ? asset : rootFile).test(entry.name))) files.add(path);
    }
  }
@@ -39,37 +39,58 @@ index c23fad5..14c2adf 100644
    if (path.endsWith('.js')) new Script(readFileSync(path, 'utf8'), { filename: path });
    if (!/\.(html|css)$/.test(path)) continue;
    const references = path.endsWith('.css')
+@@ -35,7 +40,12 @@ for (const path of files) {
+     if (value.startsWith('#')) continue;
+     const resolved = new URL(value, base);
+     if (resolved.origin !== base.origin) continue;
+-    const target = decodeURIComponent(resolved.pathname.slice(1)) || 'index.html';
++    let target = decodeURIComponent(resolved.pathname.slice(1)) || 'index.html';
++    // Archived immutable stylesheets still use the old font URLs. Check
++    // their redirected destinations without modifying those stylesheets.
++    if (path.startsWith('assets/the-gauntlet/build/') && path.endsWith('.css')) {
++      target = target.replace(/^assets\/fourth-wing\//, 'assets/the-gauntlet/');
++    }
+     if (!files.has(target) && !files.has(target + '.html')) {
+       throw new Error(path + ' links to a missing file: ' + value);
+     }
 diff --git a/vercel.json b/vercel.json
-index 561c01d..dfcf917 100644
+index 561c01d..d071ac9 100644
 --- a/vercel.json
 +++ b/vercel.json
-@@ -5,6 +5,32 @@
+@@ -5,6 +5,39 @@
    "buildCommand": "node scripts/build.mjs",
    "outputDirectory": "dist",
    "cleanUrls": true,
++  "redirects": [
++    { "source": "/fourth-wing", "destination": "/the-gauntlet", "permanent": true },
++    { "source": "/fourth-wing/", "destination": "/the-gauntlet", "permanent": true },
++    { "source": "/fourth-wing.html", "destination": "/the-gauntlet", "permanent": true },
++    { "source": "/fourth-wing.html/", "destination": "/the-gauntlet", "permanent": true },
++    { "source": "/assets/fourth-wing/:path*", "destination": "/assets/the-gauntlet/:path*", "permanent": true }
++  ],
 +  "headers": [
 +    {
-+      "source": "/fourth-wing",
++      "source": "/the-gauntlet",
 +      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
 +    },
 +    {
-+      "source": "/fourth-wing/",
++      "source": "/the-gauntlet/",
 +      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
 +    },
 +    {
-+      "source": "/fourth-wing.html",
++      "source": "/the-gauntlet.html",
 +      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
 +    },
 +    {
-+      "source": "/assets/fourth-wing/:path*",
++      "source": "/assets/the-gauntlet/:path*",
 +      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }]
 +    },
 +    {
-+      "source": "/assets/fourth-wing/packs/:path*",
++      "source": "/assets/the-gauntlet/packs/:path*",
 +      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
 +    },
 +    {
-+      "source": "/assets/fourth-wing/build/:path*",
++      "source": "/assets/the-gauntlet/build/:path*",
 +      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
 +    }
 +  ],

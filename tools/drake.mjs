@@ -10,12 +10,11 @@ const vite=await createServer({server:{port:0,host:'127.0.0.1',hmr:false,watch:n
 let browser
 try{
  await vite.listen()
- const {port}=vite.httpServer.address()
  browser=await chromium.launch({channel:'chrome'})
  const page=await browser.newPage({viewport:{width:Number(WIDTH)||1280,height:Number(HEIGHT)||800}})
  page.on('pageerror',e=>console.error(e))
  page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
- await page.goto('http://127.0.0.1:'+port+'/fourth-wing/tools/drake.html')
+ await page.goto(vite.resolvedUrls.local[0]+'tools/drake.html')
  await page.waitForFunction(()=>!!window.view)
  mkdirSync(OUT,{recursive:true})
  if(process.env.CHECK){

@@ -40,5 +40,5 @@ schemes:
       targets: [Checks]
       environmentVariables:
         - variable: MOUNTAIN_URL
-          value: "https://krishvmehta.com/fourth-wing"
+          value: "https://krishvmehta.com/the-gauntlet"
           isEnabled: true

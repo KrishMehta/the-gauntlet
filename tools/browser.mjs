@@ -2,20 +2,32 @@ import http from 'node:http'
 import {existsSync,statSync,createReadStream,mkdirSync} from 'node:fs'
 import {resolve,extname,join} from 'node:path'
 import {chromium,webkit,firefox} from 'playwright'
+import {game,legacy,pageSuffixes} from './game-paths.mjs'
 export const root=resolve('dist')
 export function host(dir=root,cache=false){
-  const website=existsSync(join(dir,'fourth-wing.html'))
+  // Upgrade tests can start on a pre-rename snapshot of the website.
+  const target=[game,legacy].find(({page})=>existsSync(join(dir,page)))
+  const route=target?.route??game.route
   const server=http.createServer((req,res)=>{
-    const requested=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-    const path=website?(requested==='/fourth-wing'?'fourth-wing.html':requested.slice(1)):requested.replace(/^\/fourth-wing\/?/,'')
+    const {pathname,search}=new URL(req.url,'http://localhost')
+    if(target===game){
+      let destination
+      if(pageSuffixes.some(suffix=>pathname===legacy.route+suffix))destination=game.route
+      if(pathname.startsWith('/'+legacy.assets+'/'))destination='/'+game.assets+pathname.slice(legacy.assets.length+1)
+      if(destination){res.writeHead(308,{Location:destination+search});return res.end()}
+    }
+    const requested=decodeURIComponent(pathname)
+    let path=requested.slice(1)
+    if(requested===route||requested===route+'/')path=target?.page??'index.html'
+    else if(!target&&requested.startsWith(route+'/'))path=requested.slice(route.length+1)
     const file=resolve(dir,path||'index.html')
     if(!file.startsWith(dir+'/')||!existsSync(file)||!statSync(file).isFile()){res.writeHead(404);return res.end()}
     const mime={'.mjs':'text/javascript','.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.mp3':'audio/mpeg','.woff2':'font/woff2','.svg':'image/svg+xml','.glb':'model/gltf-binary','.txt':'text/plain'}[extname(file)]
-    const immutable=cache&&website&&/^assets\/fourth-wing\/(?:packs|build)\//.test(path)
+    const immutable=cache&&target&&['packs','build'].some(dir=>path.startsWith(target.assets+'/'+dir+'/'))
     res.writeHead(200,{'Content-Type':(mime||'application/octet-stream')+(file.endsWith('.html')?'; charset=utf-8':''),'cache-control':immutable?'public, max-age=31536000, immutable':'no-cache'})
     createReadStream(file).pipe(res)
   })
-  return new Promise(done=>server.listen(0,'127.0.0.1',()=>done({url:'http://127.0.0.1:'+server.address().port+'/fourth-wing',server})))
+  return new Promise(done=>server.listen(0,'127.0.0.1',()=>done({url:'http://127.0.0.1:'+server.address().port+route,server})))
 }
 export async function setup({channel='chrome',url,viewport={width:1440,height:900},mobile=false,recordVideo,init,headed=false}={}){
   const local=url?null:await host(process.env.SITE?resolve(process.env.SITE):root)

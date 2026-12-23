@@ -1,6 +1,14 @@
+# The Gauntlet | Website move
+
+23 December 2026 · [Play The Gauntlet](https://krishvmehta.com/the-gauntlet) · [Website defae12](https://github.com/KrishMehta/krishvmehta.com/commit/defae126aac7e15dc32fad1b1b41eeac74302bfa)
+
+The new address returned HTTP 200. The previous address returned a permanent 308 redirect. The slash and HTML variants preserved the test query string. All 146 game files matched the clean release. The 39 other website files and the desktop and mobile homepage captures matched the baseline. The game remains unlisted.
+
+In Chrome, a tab opened on the previous build loaded another rider after the switch. Its score and unlocked rider survived a refresh. On the live site, a Time Trial finish, settings, checkpoints and ghost playback survived a reload. See the [release checks](deploy/README.md) for the commands.
+
 # The Gauntlet | Rider models and selection
 
-21 December 2026 · [Play the game](https://krishvmehta.com/fourth-wing) · [Website 644cc35](https://github.com/KrishMehta/krishvmehta.com/commit/644cc351a091c1749540f3d8d57fc1884964e089) · [Rider models and controls](RIDER.md)
+21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website 644cc35](https://github.com/KrishMehta/krishvmehta.com/commit/644cc351a091c1749540f3d8d57fc1884964e089) · [Rider models and controls](RIDER.md)
 
 In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view includes his hair, open collar, left forearm and crossed arms. Click, tap or press **Z** to cycle through face, full figure and upper body. Drag to turn. The eleven appearances use the same movement rules.
 
@@ -13,7 +21,7 @@ In **Change rider**, select **Xaden Riorson** and **View in 3D**. The first view
 
 ## Production and regression checks
 
-- Vercel served deployment `dpl_E6z1yPY6YYBx6qZJ3i1vrTWzJnoE` through the existing Git integration. The only website changes were two references in `fourth-wing.html` and 26 additional files under `assets/fourth-wing`. The game page and all 142 isolated assets matched the clean release by SHA-256. Earlier versioned files remain available to open tabs.
+- Vercel served deployment `dpl_E6z1yPY6YYBx6qZJ3i1vrTWzJnoE` through the existing Git integration. The only website changes were two references in the game’s HTML page and 26 additional files in its asset directory. The game page and all 142 isolated assets matched the clean release by SHA-256. Earlier versioned files remain available to open tabs.
 - [Direct visits and refresh](tests/playability/revisit.mjs) succeeded at the requested URL. The HTML and HTTP response both specify `noindex, nofollow, noarchive`. Among [45 public paths](tools/site-check.mjs), only the game changed. All 39 unrelated static files were identical. Desktop and phone [homepage comparisons](tools/check-appearance.mjs) matched pixel for pixel with the same site clock and decoder. Both sets of 38 links were unchanged. The game is absent from the sitemap and the portfolio.
 - Tested selection, cancellation and wraparound in Chrome, Microsoft Edge, Firefox and WebKit at nine viewport sizes. Verified that a tab open at the prior release could fetch a previously unseen rider and retained scores and an earned Liam unlock on reload.
 - Ran all three modes in the browser. Simulated controller and touch input completed the normal route and an alternate route with a rope recovery and the dagger. Tested all nine practice starts, falling, restarting, ledge catches, the 30-second recovery penalty, Time Trial penalties, settings and four audio controls. Also tested absent WebGL, unavailable local storage or audio, GL context loss and interrupted asset transfers. The smaller portrait remained selectable when a full-size image failed.
@@ -45,7 +53,7 @@ The [cold-load comparison](tests/playability/delivery.mjs) used a local server a
 
 ## Previous release | The twelve dragons
 
-21 December 2026 · [Play the release](https://krishvmehta.com/fourth-wing) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
+21 December 2026 · [Play the game](https://krishvmehta.com/the-gauntlet) · [Website commit 5833429](https://github.com/KrishMehta/krishvmehta.com/commit/5833429609e202d329de05b1f65f8bfb38606bbc)
 
 Choose a rider, finish the course and select the dragon name on the result. **V** also opens the 3D view. On Violet's run it switches dragons. [Dragon guide](DRAGONS.md) covers the twelve designs and their controls.
 
@@ -110,14 +118,14 @@ RATE=120 TO=24 node --import tsx tests/playability/pair.mjs
 CHECK=30 RATIOS=.462,.75,1,1.06,1.333,1.778,2.165,2.89 node tools/drake.mjs
 ```
 
-Use `URL=https://krishvmehta.com/fourth-wing` in place of `SITE=dist` for the matching public release of the dragon checks. [Deployment](deploy/README.md) explains the production build, previous version assets and site checks.
+Use `URL=https://krishvmehta.com/the-gauntlet` in place of `SITE=dist` for the matching public release of the dragon checks. [Deployment](deploy/README.md) explains the production build, previous version assets and site checks.
 
 <details>
 <summary>Earlier checks for the portrait refinement</summary>
 
 ### The Gauntlet | Portrait refinement
 
-21 December 2026 · [Public game](https://krishvmehta.com/fourth-wing) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
+21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · [Website commit 7c7e193](https://github.com/KrishMehta/krishvmehta.com/commit/7c7e1938ee5119bcb1ee703f27ca5a5acd684c82)
 
 Choose **Change rider**, open **View in 3D** and click or tap the model to zoom. Drag to turn. The opening close-up uses each reference's perspective. The course and viewer use the same heads. See [Riders](RIDER.md) for the modelling steps, limitations, assets and rebuild instructions.
 
@@ -169,7 +177,7 @@ The [live cache check](tests/playability/revisit.mjs) reached the title in 8.04 
 
 ## Production isolation
 
-Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only `/fourth-wing` changed compared with `62e3e92`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
+Vercel assigned `krishvmehta.com` to deployment `dpl_FcZvnX4Qh4pJP8y9huop3Makf99L` for the game-only update. Of 45 public route records, only the game page changed compared with `62e3e92`. It served HTTP 200 directly with `noindex, nofollow, noarchive` in HTML and the response header. The game is absent from the sitemap and homepage. Both sets of 38 homepage links and the desktop and phone screenshots matched byte for byte. The [live manifest check](tools/release-check.mjs) verified all 112 game files, including dependencies kept available for previous tabs. The existing Vercel configuration and unrelated site files were unchanged.
 
 ## Repeat the checks
 
@@ -217,7 +225,7 @@ node tools/film.mjs summit full .work/film
 <summary>Historical checks for the original eleven-rider release</summary>
 
 
-21 December 2026 · [Play on the public site](https://krishvmehta.com/fourth-wing) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
+21 December 2026 · [Play on the public site](https://krishvmehta.com/the-gauntlet) · Private website commits [6a3b3f5](https://github.com/KrishMehta/krishvmehta.com/commit/6a3b3f52ad2d271e47d7965d72b7569f1cfa9e53) and [62e3e92](https://github.com/KrishMehta/krishvmehta.com/commit/62e3e921b8dfa71a1279ba33cabc510fbaceb479).
 
 ### Rider selection and unlock
 
@@ -271,7 +279,7 @@ The final Vercel deployment serves the direct address without a redirect. Compar
 <details>
 <summary>Historical checks for the earlier six-rider release</summary>
 
-21 December 2026 · [Public game](https://krishvmehta.com/fourth-wing) · Website commit [cd80568](https://github.com/KrishMehta/krishvmehta.com/commit/cd805683af77bdcc6acb58267a763479808682af) in the private site repository.
+21 December 2026 · [Public game](https://krishvmehta.com/the-gauntlet) · Website commit [cd80568](https://github.com/KrishMehta/krishvmehta.com/commit/cd805683af77bdcc6acb58267a763479808682af) in the private site repository.
 
 ### What was tested
 

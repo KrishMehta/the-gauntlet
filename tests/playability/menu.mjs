@@ -217,7 +217,7 @@ export async function menus(s,dev) {
     await s.screen('credits')
     const a=s.page.locator('.credits a')
     const dest=await a.getAttribute('href')
-    assert.equal(dest,s.entry.startsWith('/assets/fourth-wing/')?'/assets/fourth-wing/credits.txt':'/fourth-wing/credits.txt')
+    assert.equal(dest,s.entry.startsWith('/assets/the-gauntlet/')?'/assets/the-gauntlet/credits.txt':'/the-gauntlet/credits.txt')
     await s.match('.credits',/Versilian Studios/)
     if(dev.type!=='pad') {
       const [tab]=await Promise.all([

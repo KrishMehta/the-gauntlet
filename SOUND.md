@@ -4,7 +4,7 @@ The orchestral score was written for this game. Its opening call passes from the
 
 ## Delivered mix
 
-The website requests these files from `/assets/fourth-wing/sounds/`. The standalone build uses `/fourth-wing/sounds/`. Their combined size is 4,000,532 bytes.
+The website requests these files from `/assets/the-gauntlet/sounds/`. The standalone build uses `/the-gauntlet/sounds/`. Their combined size is 4,000,532 bytes.
 
 | File in `public/sounds/` | Length | First request | Contents |
 | --- | ---: | --- | --- |

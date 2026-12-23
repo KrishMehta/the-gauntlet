@@ -1,6 +1,6 @@
 # The Gauntlet
 
-[Play The Gauntlet](https://krishvmehta.com/fourth-wing)
+[Play The Gauntlet](https://krishvmehta.com/the-gauntlet)
 
 A third-person climbing game set on the walls of an alpine academy. Follow the cliff up five ascents, from a rotating log over the valley to a near-vertical timber wall at the summit. Alpine terrain adapted from swissALTI3D, ©swisstopo.
 
@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-Open [the development route](http://127.0.0.1:5173/fourth-wing/). The game needs WebGL 2 and hardware acceleration. Sound starts after a browser-permitted interaction. Progress, settings and scores use the current origin's local storage under `gauntlet.v1` and `gauntlet.v1.echo`. A blocked store falls back to memory. No account, app server or service worker is used.
+Open [the development route](http://127.0.0.1:5173/the-gauntlet/). The game needs WebGL 2 and hardware acceleration. Sound starts after a browser-permitted interaction. Progress, settings and scores use the current origin's local storage under `gauntlet.v1` and `gauntlet.v1.echo`. A blocked store falls back to memory. No account, app server or service worker is used.
 
 ```sh
 npm test
@@ -53,7 +53,7 @@ npm run build
 npm run preview
 ```
 
-The preview build in `dist/` expects a base of `/fourth-wing/`. [The production procedure](deploy/README.md) builds the canonical extensionless page separately with the asset base `/assets/fourth-wing/`. The original site's pages load none of these files. The direct URL is unlisted and publicly accessible.
+The preview build in `dist/` expects a base of `/the-gauntlet/`. [The production procedure](deploy/README.md) builds the canonical extensionless page separately with the asset base `/assets/the-gauntlet/`. The original site's pages load none of these files. The direct URL is unlisted and publicly accessible.
 
 ## How the game works
 

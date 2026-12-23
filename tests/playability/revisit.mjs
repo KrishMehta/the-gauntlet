@@ -35,7 +35,7 @@ try {
      }))
    }))
    assert.ok(!worker)
-   assert.ok(assets.every(a=>a.path.startsWith('/assets/fourth-wing/')))
+   assert.ok(assets.every(a=>a.path.startsWith('/assets/the-gauntlet/')))
    assert.ok(assets.every(a=>!a.path.includes('/sounds/')))
    const versioned=assets.filter(a=>/\/(?:build|packs)\//.test(a.path))
    const packs=assets.filter(a=>a.path.includes('/packs/'))
