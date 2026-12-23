@@ -1,9 +1,9 @@
-import type { MeshStandardMaterial } from 'three'
+import type { MeshStandardMaterial } from 'three';
 
 // Shadowed direct lighting for cylindrical fibres. The two elongated highlights
 // sit at different offsets along a strand. The broader one picks up the dye.
 // vMapUv.y runs from root to tip throughout the hair atlas.
-const scattering = /* glsl */`
+const scattering = /* glsl */ `
 varying vec3 capNormal;
 vec3 fibre;
 float fibreVariation;
@@ -35,23 +35,29 @@ void strandLight(const in IncidentLight light, const in vec3 position,
 }
 #undef RE_Direct
 #define RE_Direct strandLight
-`
+`;
 
 /** Keep the existing skinned glTF material, maps, shadow and fog passes. */
 export function dressHair(material: MeshStandardMaterial) {
-  material.transparent = true
-  material.alphaTest = .109
-  material.forceSinglePass = true
+  material.transparent = true;
+  material.alphaTest = 0.109;
+  material.forceSinglePass = true;
   material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 capNormal;\n' + shader.vertexShader
-      .replace('#include <skinnormal_vertex>', /* glsl */`
+    shader.vertexShader =
+      'varying vec3 capNormal;\n' +
+      shader.vertexShader.replace(
+        '#include <skinnormal_vertex>',
+        /* glsl */ `
         #include <skinnormal_vertex>
         vec3 root = (position - vec3(0.,1.657,-.039)) * vec3(1.28,1.,.94);
         capNormal = normalize(normalMatrix * mat3(skinMatrix) * root);
-      `)
+      `
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + scattering)
-      .replace('#include <alphatest_fragment>', /* glsl */`
+      .replace(
+        '#include <alphatest_fragment>',
+        /* glsl */ `
         if (vMapUv.x > .75) diffuseColor.a *= smoothstep(.025, .113, vMapUv.y);
         if (vMapUv.x > .20 && vMapUv.x < .75) {
           diffuseColor.a *= smoothstep(.022, .155, vMapUv.y);
@@ -62,13 +68,19 @@ export function dressHair(material: MeshStandardMaterial) {
         diffuseColor.a = smoothstep(alphaTest, .93, diffuseColor.a);
         if (diffuseColor.a <= .052) discard;
         diffuseColor.rgb *= 1.45;
-      `)
-      .replace('#include <normal_fragment_maps>', /* glsl */`
+      `
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `
         #include <normal_fragment_maps>
         fibre = tbn[1] * inversesqrt(max(.000001, dot(tbn[1], tbn[1])));
         fibreVariation = clamp(1.18*(sampledDiffuseColor.g - .41), -.40, .50);
-      `)
-      .replace('#include <opaque_fragment>', /* glsl */`
+      `
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        /* glsl */ `
         outgoingLight -= .44 * reflectedLight.indirectSpecular;
         #if NUM_DIR_LIGHTS > 0
           // Light passes between strays even if the denser locks below
@@ -112,7 +124,8 @@ export function dressHair(material: MeshStandardMaterial) {
           outgoingLight += vec3(.02,.019,.018) * wisp * (rim + .17*sky) * strand * closeUp;
         #endif
         #include <opaque_fragment>
-      `)
-  }
-  material.customProgramCacheKey = () => 'rider-fibres'
+      `
+      );
+  };
+  material.customProgramCacheKey = () => 'rider-fibres';
 }

@@ -1,11 +1,12 @@
-import * as T from 'three'
-import { V } from './kit'
+import * as T from 'three';
 
-const fullscreen=/*glsl*/`
+import { V } from './kit';
+
+const fullscreen = /*glsl*/ `
 varying vec2 vUv;
 void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}
-`
-const blur=/*glsl*/`
+`;
+const blur = /*glsl*/ `
 varying vec2 vUv;
 uniform sampler2D source;
 uniform vec2 stepSize;
@@ -22,8 +23,8 @@ void main(){
     sum+=(sampleLuma(vUv+o)+sampleLuma(vUv-o))*.18*exp(-n*n*.1);
  }
  gl_FragColor=vec4(sum,1.);
-}`
-const finish=/*glsl*/`
+}`;
+const finish = /*glsl*/ `
 varying vec2 vUv;
 uniform sampler2D radiance;
 uniform sampler2D surface;
@@ -126,70 +127,111 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  gl_FragColor.rgb=(gl_FragColor.rgb-.33)*mix(1.058,.995,sitter)+.33+vec3((r-.5)*.008);
-}`
-function pass(fragmentShader:string,uniforms:Record<string,T.IUniform>){
- return new T.ShaderMaterial({uniforms,vertexShader:fullscreen,fragmentShader,depthTest:false,depthWrite:false})
+}`;
+
+function pass(fragmentShader: string, uniforms: Record<string, T.IUniform>) {
+  return new T.ShaderMaterial({
+    uniforms,
+    vertexShader: fullscreen,
+    fragmentShader,
+    depthTest: false,
+    depthWrite: false
+  });
 }
-export class Grade{
- private readonly output=new T.Scene()
- private readonly screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
- private readonly model:T.Mesh<T.PlaneGeometry,T.ShaderMaterial>
- private readonly hdr=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,depthBuffer:true,depthTexture:new T.DepthTexture(2,2,T.UnsignedIntType)})
- private readonly x=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
- private readonly y=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
- private readonly blur=pass(blur,{source:{value:this.hdr.texture},stepSize:{value:new T.Vector2()},cut:{value:1}})
- private readonly grade=pass(finish,{radiance:{value:this.hdr.texture},surface:{value:this.hdr.depthTexture},bloom:{value:this.y.texture},
-   lens:{value:new T.Vector2()},pixel:{value:new T.Vector2()},frustum:{value:new T.Vector2()},offset:{value:new T.Vector2()},sunScreen:{value:V()},aspect:{value:1},strength:{value:1},portrait:{value:0}})
- private readonly enabled:boolean
- private allocated=false
- private size=new T.Vector2()
- private sun=V(.76,.233,-.54).normalize()
- private vec=V()
- constructor(private renderer:T.WebGLRenderer){
-   this.enabled=renderer.extensions.has('EXT_color_buffer_float')
-   this.model=new T.Mesh(new T.PlaneGeometry(2,2),this.grade);this.model.frustumCulled=false
-   this.output.add(this.model)
-   this.blur.toneMapped=false
- }
- render(scene:T.Scene,camera:T.PerspectiveCamera,q:number,portrait=0){
-   const renderer=this.renderer
-   if(!this.enabled||q<2){
-     if(this.allocated){
-       this.hdr.dispose();this.x.dispose();this.y.dispose()
-       this.allocated=false
-     }
-     renderer.render(scene,camera);return
-   }
-   this.allocated=true
-   renderer.getDrawingBufferSize(this.size)
-   const {x:w,y:h}=this.size
-   const samples=q>=3?4:2
-   if(this.hdr.width!==w||this.hdr.height!==h||this.hdr.samples!==samples){
-     if(this.hdr.samples!==samples&&this.hdr.width===w&&this.hdr.height===h)this.hdr.dispose()
-     this.hdr.setSize(w,h);this.hdr.samples=samples
-     this.x.setSize(Math.max(1,Math.floor(w/5)),Math.max(1,Math.floor(h/5)));this.y.setSize(this.x.width,this.x.height)
-   }
-   renderer.setRenderTarget(this.hdr)
-   renderer.render(scene,camera)
-   this.model.material=this.blur
-   const u=this.blur.uniforms
-   u.source.value=this.hdr.texture;u.cut.value=1;u.stepSize.value.set(1.3/this.x.width,0)
-   renderer.setRenderTarget(this.x);renderer.render(this.output,this.screen)
-   u.source.value=this.x.texture;u.cut.value=0;u.stepSize.value.set(0,1.3/this.x.height)
-   renderer.setRenderTarget(this.y);renderer.render(this.output,this.screen)
-   const g=this.grade.uniforms
-   g.portrait.value=portrait
-   g.aspect.value=camera.aspect
-   g.pixel.value.set(1/w,1/h)
-   g.frustum.value.set(1/camera.projectionMatrix.elements[0],1/camera.projectionMatrix.elements[5])
-   g.offset.value.set(camera.projectionMatrix.elements[8],camera.projectionMatrix.elements[9])
-   g.lens.value.set(camera.near,camera.far)
-   const intensity=T.MathUtils.smoothstep(camera.getWorldDirection(this.vec).dot(this.sun),.18,.84)
-   this.vec.copy(camera.position).addScaledVector(this.sun,1000).project(camera)
-   g.sunScreen.value.set(this.vec.x*.5+.5,this.vec.y*.5+.5,intensity)
-   g.strength.value=q>=3?1.3:1.06
-   this.model.material=this.grade
-   renderer.setRenderTarget(null)
-   renderer.render(this.output,this.screen)
- }
+
+export class Grade {
+  private readonly output = new T.Scene();
+  private readonly screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly model: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  private readonly hdr = new T.WebGLRenderTarget(2, 2, {
+    type: T.HalfFloatType,
+    depthBuffer: true,
+    depthTexture: new T.DepthTexture(2, 2, T.UnsignedIntType)
+  });
+  private readonly x = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+  private readonly y = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false });
+  private readonly blur = pass(blur, {
+    source: { value: this.hdr.texture },
+    stepSize: { value: new T.Vector2() },
+    cut: { value: 1 }
+  });
+  private readonly grade = pass(finish, {
+    radiance: { value: this.hdr.texture },
+    surface: { value: this.hdr.depthTexture },
+    bloom: { value: this.y.texture },
+    lens: { value: new T.Vector2() },
+    pixel: { value: new T.Vector2() },
+    frustum: { value: new T.Vector2() },
+    offset: { value: new T.Vector2() },
+    sunScreen: { value: V() },
+    aspect: { value: 1 },
+    strength: { value: 1 },
+    portrait: { value: 0 }
+  });
+  private readonly enabled: boolean;
+  private allocated = false;
+  private size = new T.Vector2();
+  private sun = V(0.76, 0.233, -0.54).normalize();
+  private vec = V();
+
+  constructor(private renderer: T.WebGLRenderer) {
+    this.enabled = renderer.extensions.has('EXT_color_buffer_float');
+    this.model = new T.Mesh(new T.PlaneGeometry(2, 2), this.grade);
+    this.model.frustumCulled = false;
+    this.output.add(this.model);
+    this.blur.toneMapped = false;
+  }
+
+  render(scene: T.Scene, camera: T.PerspectiveCamera, q: number, portrait = 0) {
+    const renderer = this.renderer;
+    if (!this.enabled || q < 2) {
+      if (this.allocated) {
+        this.hdr.dispose();
+        this.x.dispose();
+        this.y.dispose();
+        this.allocated = false;
+      }
+      renderer.render(scene, camera);
+      return;
+    }
+    this.allocated = true;
+    renderer.getDrawingBufferSize(this.size);
+    const { x: w, y: h } = this.size;
+    const samples = q >= 3 ? 4 : 2;
+    if (this.hdr.width !== w || this.hdr.height !== h || this.hdr.samples !== samples) {
+      if (this.hdr.samples !== samples && this.hdr.width === w && this.hdr.height === h) this.hdr.dispose();
+      this.hdr.setSize(w, h);
+      this.hdr.samples = samples;
+      this.x.setSize(Math.max(1, Math.floor(w / 5)), Math.max(1, Math.floor(h / 5)));
+      this.y.setSize(this.x.width, this.x.height);
+    }
+    renderer.setRenderTarget(this.hdr);
+    renderer.render(scene, camera);
+    this.model.material = this.blur;
+    const u = this.blur.uniforms;
+    u.source.value = this.hdr.texture;
+    u.cut.value = 1;
+    u.stepSize.value.set(1.3 / this.x.width, 0);
+    renderer.setRenderTarget(this.x);
+    renderer.render(this.output, this.screen);
+    u.source.value = this.x.texture;
+    u.cut.value = 0;
+    u.stepSize.value.set(0, 1.3 / this.x.height);
+    renderer.setRenderTarget(this.y);
+    renderer.render(this.output, this.screen);
+    const g = this.grade.uniforms;
+    g.portrait.value = portrait;
+    g.aspect.value = camera.aspect;
+    g.pixel.value.set(1 / w, 1 / h);
+    g.frustum.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
+    g.offset.value.set(camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9]);
+    g.lens.value.set(camera.near, camera.far);
+    const intensity = T.MathUtils.smoothstep(camera.getWorldDirection(this.vec).dot(this.sun), 0.18, 0.84);
+    this.vec.copy(camera.position).addScaledVector(this.sun, 1000).project(camera);
+    g.sunScreen.value.set(this.vec.x * 0.5 + 0.5, this.vec.y * 0.5 + 0.5, intensity);
+    g.strength.value = q >= 3 ? 1.3 : 1.06;
+    this.model.material = this.grade;
+    renderer.setRenderTarget(null);
+    renderer.render(this.output, this.screen);
+  }
 }

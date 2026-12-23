@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Vector3 } from 'three';
 
 // Articulated leg targets sampled at twelfths of the support phase. Each
 // row gives the boot followed by a preferred knee direction (millimetres).
@@ -17,8 +17,8 @@ const plant = [
   [-170, 111, -275, -105, 52, -406],
   [-143, 51, -166, -99, -215, -351],
   [-121, 65, -65, -63, -372, -191],
-  [-110, 87, -30, -28, -421, -38],
-]
+  [-110, 87, -30, -28, -421, -38]
+];
 const trail = [
   [136, 180, -135, 72, -340, -241],
   [136, 181, -129, 72, -341, -239],
@@ -32,22 +32,26 @@ const trail = [
   [99, 135, 607, 156, -323, 223],
   [97, 121, 445, 159, -383, 85],
   [97, 88, 212, 109, -408, -9],
-  [110, 87, 35, 28, -422, -4],
-]
+  [110, 87, 35, 28, -422, -4]
+];
 
 export function mantleStep(side: number, progress: number) {
-  const keys = side < 0 ? plant : trail
-  const k = progress * (keys.length - 1)
-  const i = Math.min(keys.length - 2, Math.floor(k)), t = k - i
-  const a = keys[Math.max(0, i - 1)], b = keys[i]
-  const c = keys[i + 1], d = keys[Math.min(i + 2, keys.length - 1)]
+  const keys = side < 0 ? plant : trail;
+  const k = progress * (keys.length - 1);
+  const i = Math.min(keys.length - 2, Math.floor(k)),
+    t = k - i;
+  const a = keys[Math.max(0, i - 1)],
+    b = keys[i];
+  const c = keys[i + 1],
+    d = keys[Math.min(i + 2, keys.length - 1)];
   function channel(j: number) {
-    const m = (c[j] - a[j]) * .5, n = (d[j] - b[j]) * .5
-    const delta = c[j] - b[j]
-    return .001 * (b[j] + t * (m + t * (3 * delta - 2 * m - n + t * (m + n - 2 * delta))))
+    const m = (c[j] - a[j]) * 0.5,
+      n = (d[j] - b[j]) * 0.5;
+    const delta = c[j] - b[j];
+    return 0.001 * (b[j] + t * (m + t * (3 * delta - 2 * m - n + t * (m + n - 2 * delta))));
   }
   return {
     ankle: new Vector3(channel(0), channel(1), channel(2)),
-    pole: new Vector3(channel(3), channel(4), channel(5)).normalize(),
-  }
+    pole: new Vector3(channel(3), channel(4), channel(5)).normalize()
+  };
 }

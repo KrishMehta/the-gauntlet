@@ -1,13 +1,13 @@
-import { ShaderChunk, type MeshStandardMaterial } from 'three'
+import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 /** The grazing part of the diffuse lobe is broader on skin, especially
  * in the red wavelengths. Keep the specular lobe and visibility tests
  * from the original GGX material. Works in the sun and in the viewer. */
 export function skin(material: MeshStandardMaterial) {
-  material.roughness = .493
-  material.normalScale.multiplyScalar(1.43)
-  material.normalMap?.repeat.set(3.24,2.55)
-  material.customProgramCacheKey = () => 'rider-skin'
+  material.roughness = 0.493;
+  material.normalScale.multiplyScalar(1.43);
+  material.normalMap?.repeat.set(3.24, 2.55);
+  material.customProgramCacheKey = () => 'rider-skin';
   material.onBeforeCompile = shader => {
     const lights = ShaderChunk.lights_physical_pars_fragment.replace(
       'reflectedLight.directDiffuse += irradiance * diffuseBRDF',
@@ -15,18 +15,27 @@ export function skin(material: MeshStandardMaterial) {
       vec3 spread = vec3(.29,.17,.11);
       vec3 transmitted = max(vec3(0.),incidence+spread)/(1.+spread);
       vec3 skinLight = mix(irradiance,transmitted*directLight.color,.56);
-      reflectedLight.directDiffuse += skinLight * diffuseBRDF`)
+      reflectedLight.directDiffuse += skinLight * diffuseBRDF`
+    );
     // Use the overall outline of the head for transmission. A tiny
     // concavity at the lips or between the teeth is not a silhouette.
-    shader.vertexShader = 'varying vec3 cranium;\n' + shader.vertexShader
-      .replace('#include <skinnormal_vertex>', `
+    shader.vertexShader =
+      'varying vec3 cranium;\n' +
+      shader.vertexShader.replace(
+        '#include <skinnormal_vertex>',
+        `
         #include <skinnormal_vertex>
         vec3 radial=(position-vec3(0.,1.622,-.043))*vec3(1.36,.82,1.);
         cranium=normalMatrix*mat3(skinMatrix)*radial;
-      `)
-    shader.fragmentShader = 'varying vec3 cranium;\n' + shader.fragmentShader
-      .replace('#include <lights_physical_pars_fragment>', lights)
-      .replace('#include <roughnessmap_fragment>', `
+      `
+      );
+    shader.fragmentShader =
+      'varying vec3 cranium;\n' +
+      shader.fragmentShader
+        .replace('#include <lights_physical_pars_fragment>', lights)
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
         #include <roughnessmap_fragment>
         // The face UVs run from temple to temple along v, hairline to
         // jaw along u. Slightly glossier lips, T-zone and lower lids.
@@ -42,8 +51,11 @@ export function skin(material: MeshStandardMaterial) {
         // Retain the darker vermilion edge in each individual albedo.
         diffuseColor.rgb=mix(pigment,vec3(blush),.092*lips);
         roughnessFactor += .03*(1.-smoothstep(.08,.32,dot(diffuseColor.rgb,vec3(.25,.6,.15))));
-      `)
-      .replace('#include <normal_fragment_maps>', `
+      `
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
         #include <normal_fragment_maps>
         // Use the fine relief of expression lines beneath the PBR pores.
         // Derivatives are bounded at seams and fade out in the distance.
@@ -53,8 +65,11 @@ export function skin(material: MeshStandardMaterial) {
         // Keep pore relief on the surface under grazing light, even
         // where two adjacent fragments have nearly identical albedo.
         normal=normalize(normal-vec3(slope,0.)*.84*proximity*face);
-      `)
-      .replace('#include <opaque_fragment>', `
+      `
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
         // A soft sheen on vellus hairs as the silhouette approaches grazing.
         float grazing = pow(1.-saturate(dot(geometryViewDir,normal)),2.65);
         vec3 headNormal=normalize(cranium);
@@ -70,17 +85,19 @@ export function skin(material: MeshStandardMaterial) {
         #endif
         outgoingLight = totalDiffuse + totalSpecular * .683 + totalEmissiveRadiance + fuzz;
         #include <opaque_fragment>
-      `)
-  }
+      `
+        );
+  };
 }
 
 /** Clothes, hands and forearms use one atlas and one draw per garment.
  * Separate their response to the environment in the same material. */
 export function trainingKit(material: MeshStandardMaterial) {
-  material.customProgramCacheKey = () => 'rider-kit'
+  material.customProgramCacheKey = () => 'rider-kit';
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <opaque_fragment>', `
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
         vec2 st = vMapUv;
         float matte = step(.5,st.x)*step(st.x,.75)*step(.25,st.y)*step(st.y,.5);
         float uncovered = matte*smoothstep(.065,.16,vColor.r);
@@ -102,19 +119,22 @@ export function trainingKit(material: MeshStandardMaterial) {
                      + overcast*(.46*wool+leather*(.61+wet));
         outgoingLight = mix(cloth,flesh,uncovered)+totalEmissiveRadiance;
         #include <opaque_fragment>
-      `)
-  }
+      `
+    );
+  };
 }
 
 /** Each eye is a curved cap fitted to the surrounding lids. The gaze
  * deforms the cap normals so a reflection travels across the iris
  * independently of the pigment below it. */
 export function cornea(material: MeshStandardMaterial) {
-  material.roughness = .203
-  material.customProgramCacheKey = () => 'rider-cornea'
+  material.roughness = 0.203;
+  material.customProgramCacheKey = () => 'rider-cornea';
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <color_fragment>', `
+      .replace(
+        '#include <color_fragment>',
+        `
         #include <color_fragment>
         vec2 centre = vMapUv.x<vMapUv.y ? vec2(.291,.709) : vec2(.709,.291);
         vec2 disc = (vMapUv-centre)/.127;
@@ -127,8 +147,11 @@ export function cornea(material: MeshStandardMaterial) {
         float light = (1.89 + .92*disc.y)*(1.-.39*rim);
         diffuseColor.rgb *= mix(vec3(1.48,1.13,.87)*shade,vec3(1.06,1.,.8)*light,iris);
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.24,.65,.11))),.192*iris);
-      `)
-      .replace('#include <opaque_fragment>', `
+      `
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
         vec3 glance = reflect(-geometryViewDir,normal);
         // A narrow break in the clouds and a broad cool sky reflection.
         vec3 skylight = inverseTransformDirection(glance,viewMatrix);
@@ -156,6 +179,7 @@ export function cornea(material: MeshStandardMaterial) {
         vec3 whiteBounce=diffuseColor.rgb*vec3(.156,.126,.098)*(1.-iris);
         outgoingLight = totalDiffuse + whiteBounce + min(totalSpecular,vec3(.083))*.35 + wet*reflection;
         #include <opaque_fragment>
-      `)
-  }
+      `
+      );
+  };
 }

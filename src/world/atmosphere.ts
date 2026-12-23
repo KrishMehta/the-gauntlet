@@ -1,10 +1,9 @@
-import {ArtSampler} from '../art'
-import {
-  BackSide, BoxGeometry, Mesh, RepeatWrapping, ShaderMaterial, type Texture
-} from 'three'
+import { BackSide, BoxGeometry, Mesh, RepeatWrapping, ShaderMaterial, type Texture } from 'three';
 
-export const asset = (name: string) => import.meta.env.BASE_URL + 'world/' + name
-export const sampler = new ArtSampler()
+import { ArtSampler } from '../art';
+
+export const asset = (name: string) => import.meta.env.BASE_URL + 'world/' + name;
+export const sampler = new ArtSampler();
 
 export const atmosphere = /* glsl */ `
   const vec3 sun = normalize(vec3(.76, .233, -.54));
@@ -43,14 +42,14 @@ export const atmosphere = /* glsl */ `
                * smoothstep(.65,.98,dot(direction,sun))*smoothstep(120.,690.,reach);
     return mix(color, tint, opacity) + beam * .049 * rays;
   }
-`
+`;
 
 export const finish = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   // Sub-LSB blue-noise-like interleaved grain limits banding in the haze.
   gl_FragColor.rgb += (fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584)))) - .5) / 255.;
-`
+`;
 
 export const distantVertex = /* glsl */ `
   varying vec3 vWorld;
@@ -60,10 +59,10 @@ export const distantVertex = /* glsl */ `
     vWorld = (modelMatrix * vec4(position, 1.)).xyz;
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.);
   }
-`
+`;
 
 export function sky(weatherTime: { value: number }, clouds: Texture) {
-  clouds.wrapS = RepeatWrapping
+  clouds.wrapS = RepeatWrapping;
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
@@ -113,11 +112,11 @@ export function sky(weatherTime: { value: number }, clouds: Texture) {
         gl_FragColor = vec4(radiance, 1.);
         ${finish}
       }
-    `,
-  })
-  const vault = new Mesh(new BoxGeometry(2, 2, 2), material)
-  vault.name = 'Sun and upper cloud vault'
-  vault.frustumCulled = false
-  vault.renderOrder = 900
-  return vault
+    `
+  });
+  const vault = new Mesh(new BoxGeometry(2, 2, 2), material);
+  vault.name = 'Sun and upper cloud vault';
+  vault.frustumCulled = false;
+  vault.renderOrder = 900;
+  return vault;
 }
