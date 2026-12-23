@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import { host, setup } from '../../tools/browser.mjs';
 
-const local = process.env.URL ? null : await host(resolve(process.env.SITE || '../krishvmehta.com/dist'), true);
+const local = process.env.URL ? null : await host(resolve(process.env.SITE || 'dist'), true);
 const target = process.env.URL || local.url;
 const name = process.env.NAME || (local ? 'local-visit' : 'live-visit');
 const { page, go, errors, close } = await setup({ url: target });

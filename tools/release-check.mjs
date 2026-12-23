@@ -6,12 +6,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-import { request } from 'playwright';
-
-import { game, legacy, pageSuffixes, referencesGame } from './game-paths.mjs';
+import { game, legacy, pageSuffixes } from './game-paths.mjs';
 
 const live = process.argv[2] === '--live';
-const site = resolve((!live && process.argv[2]) || '../krishvmehta.com/dist');
+const site = resolve((!live && process.argv[2]) || 'dist');
 const release = resolve('.work/release');
 const root = game.assets + '/';
 const origin = 'https://krishvmehta.com';
@@ -44,20 +42,15 @@ for (const file of list) {
 const results = {},
   issues = [];
 if (!live) {
-  const original = scan(site).filter(p => p !== page && !p.startsWith(root));
-  assert.ok(original.includes('index.html') && original.includes('sitemap.xml'));
-  for (const file of original) {
-    const content = readFileSync(join(site, file));
-    if (/\.(?:html|css|js|json|xml|txt)$/.test(file))
-      assert.ok(!referencesGame(content.toString()), file + ' references the game');
-  }
-  // An assembled website can include extra versioned files for tabs still running the previous game.
-  for (const file of scan(join(site, root))) {
-    assert.ok(list.includes(file) || /^(build|packs)\//.test(file), 'Unexpected file: ' + file);
-  }
-  console.log(original.length, 'non-game files checked for game references');
+  const expected = list.filter(file => file !== 'index.html');
+  assert.deepEqual(scan(join(site, root)), expected, 'Unexpected game release files');
+  if (!process.argv[2]) assert.deepEqual(scan(site), list.map(filename).sort(), 'Unexpected public files');
 }
-const http = live ? await request.newContext({ baseURL: origin, timeout: 25000 }) : null;
+let http;
+if (live) {
+  const { request } = await import('playwright');
+  http = await request.newContext({ baseURL: origin, timeout: 25000 });
+}
 const queue = [...list];
 const directives = ['noindex', 'nofollow', 'noarchive'];
 

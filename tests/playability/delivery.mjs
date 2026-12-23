@@ -14,7 +14,7 @@ const dest = '.work/performance';
 mkdirSync(dest, { recursive: true });
 const name = process.env.NAME || 'transfer';
 const roots = process.argv.slice(2);
-if (!roots.length) roots.push('../krishvmehta.com/dist');
+if (!roots.length) roots.push('dist');
 for (const phone of [false, true]) {
   for (const [id, dir] of roots.entries()) {
     const local = await host(resolve(dir));

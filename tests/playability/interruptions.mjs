@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { host, setup } from '../../tools/browser.mjs';
 
-const local = await host(resolve(process.env.SITE || '../krishvmehta.com/dist'));
+const local = await host(resolve(process.env.SITE || 'dist'));
 const channel = process.env.CHANNEL || 'chrome';
 const { page, close, errors, requests, shot } = await setup({
   url: local.url,

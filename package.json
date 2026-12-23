@@ -11,7 +11,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "build:website": "node tools/credits.mjs && npm run build -- --mode website",
-    "build:production": "npm run build:website && node tools/production.mjs",
+    "build:production": "npm run build:website && node tools/production.mjs && node tools/release-check.mjs",
     "test:assets": "node --test tests/art-pack.test.mjs tests/world/assets.test.mjs tests/rider/assets.mjs",
     "test:inputs": "node tests/playability/inputs.mjs",
     "test:roster": "node --import tsx tests/playability/roster.mjs",
