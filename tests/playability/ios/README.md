@@ -34,11 +34,11 @@ For a second check with a tab bar, open a second test page in this same disposab
 
 ## Measure Frame Times
 
-1. Build the [website](../../../deploy/README.md). Set `SITE` to the directory containing `the-gauntlet.html` and `assets/the-gauntlet/`.
+1. Run `npm run build:production` as described in the [release guide](../../../deploy/README.md). Set `SITE` to the directory containing `the-gauntlet.html` and `assets/the-gauntlet/`.
 2. In a separate terminal, start the local server from the project root.
 
    ```sh
-   SITE=../krishvmehta.com/dist node --import tsx tests/playability/ios/benchmark.mjs
+   SITE=dist node --import tsx tests/playability/ios/benchmark.mjs
    ```
 
 3. Set `MOUNTAIN_URL` in the temporary copy of `project.yml` to the loopback address printed by the server.

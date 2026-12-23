@@ -75,7 +75,7 @@ npm run preview
 
 `npm run build` writes the preview build to `dist/` with the base path `/the-gauntlet/`.
 
-For the [production website](deploy/README.md), run `npm run build:website`. It writes the game to `.work/release/` with assets served from `/assets/the-gauntlet/`. The public page uses an unlisted URL without a file extension. The rest of the site loads none of the game files.
+Run `npm run build:production` to check the [website release](deploy/README.md) locally. A successful push to `main` deploys the game to [krishvmehta.com/the-gauntlet](https://krishvmehta.com/the-gauntlet). Vercel serves the assets under `/assets/the-gauntlet/`. The portfolio loads none of the game files.
 
 The repository includes all game assets. Production runs without a development server or third-party asset host.
 
