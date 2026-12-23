@@ -1,25 +1,28 @@
 # The Gauntlet
 
-[Play The Gauntlet](https://krishvmehta.com/the-gauntlet)
+[Play The Gauntlet](https://krishvmehta.com/the-gauntlet) · [Controls](#controls) · [Local installation](#local-installation) · [Technical architecture](#technical-architecture)
 
-A third-person climbing game set on the walls of an alpine academy. Follow the cliff up five ascents, from a rotating log over the valley to a near-vertical timber wall at the summit. Alpine terrain adapted from swissALTI3D, ©swisstopo.
+## Overview
 
-## Local Setup
+The Gauntlet is a third-person climbing game for the browser. Balance on a rotating log, swing between iron spheres and scale a near-vertical timber wall across five ascents above an alpine valley. The game uses TypeScript, Three.js and WebGL 2.
 
-Install Node 24 and npm. Run these commands from the project root.
+This is an unofficial fan game inspired by Rebecca Yarros’s *Fourth Wing*. It has no affiliation with or endorsement from the author or publisher.
 
-```sh
-npm ci
-npm run dev
-```
+## Gameplay Screenshots
 
-Open [the development route](http://127.0.0.1:5173/the-gauntlet/) in a browser with WebGL 2 and hardware acceleration. The browser enables audio after your first permitted interaction.
+[![A rider balances on the rotating log above the academy as dragons cross the valley](docs/images/rotating-log.jpg)](https://krishvmehta.com/the-gauntlet)
 
-The game saves progress, settings and scores in local storage under `gauntlet.v1` and `gauntlet.v1.echo`. Each origin has its own saves. If the browser blocks storage, the game keeps progress in memory. You do not need an account, application server or service worker.
+| Hanging spheres | Summit arrival |
+| --- | --- |
+| [![A rider swings between suspended iron spheres on the second ascent](docs/images/hanging-spheres.jpg)](docs/images/hanging-spheres.jpg) | [![Sgaeyl lands in front of Xaden on the summit field](docs/images/arrival.jpg)](docs/images/arrival.jpg) |
 
-## How to Play
+Alpine terrain adapted from swissALTI3D, ©swisstopo.
 
-Choose **Begin** for practice without a time limit. You can look around from the first platform before moving. The clock starts on your first movement. Open **How to Play** for the controls and course guide.
+## Play Online
+
+Open [krishvmehta.com/the-gauntlet](https://krishvmehta.com/the-gauntlet) in a browser with WebGL 2 and hardware acceleration. Choose **Begin** for practice without a time limit. Look around from the first platform before moving. The clock starts on your first movement. Open **How to Play** for the course guide.
+
+The game saves progress, settings and scores in local storage under `gauntlet.v1` and `gauntlet.v1.echo`. Each origin has its own saves. If the browser blocks storage, the game keeps progress in memory.
 
 ### Controls
 
@@ -35,6 +38,8 @@ Choose **Begin** for practice without a time limit. You can look around from the
 | Face the course | C | R3 | Target |
 | Retry a checkpoint | R | View | Pause, then Retry |
 | Pause | Esc | Menu | Pause |
+
+## Features
 
 ### Game Modes
 
@@ -62,34 +67,7 @@ All twelve dragons fly above the academy. When you reach the summit, your [rider
 
 Select the dragon name on the results screen or press **V** to take a closer look. Drag, press **A** and **D**, or move the right stick to turn. Use the wheel, a pinch or **Z** to zoom. With Violet, use **V** or the second name to switch dragons. **Replay arrival** repeats the landing without affecting the run.
 
-## Build and Test
-
-Run the simulation and asset checks, then build and preview the game.
-
-```sh
-npm test
-npm run test:assets
-npm run build
-npm run preview
-```
-
-`npm run build` writes the preview build to `dist/` with the base path `/the-gauntlet/`.
-
-Run `npm run build:production` to check the [website release](deploy/README.md) locally. A successful push to `main` deploys the game to [krishvmehta.com/the-gauntlet](https://krishvmehta.com/the-gauntlet). Vercel serves the assets under `/assets/the-gauntlet/`. The portfolio loads none of the game files.
-
-The repository includes all game assets. Production runs without a development server or third-party asset host.
-
-### Formatting
-
-Check the TypeScript and JavaScript files with [Prettier](.prettierrc.json).
-
-```sh
-npx prettier@3.9.9 --check .
-```
-
-Use `--write` in place of `--check` to apply the formatting. The [ignore file](.prettierignore) excludes generated files, including the [portrait frames](src/rider/portrait.ts) and [sound timings](src/sound/clips.ts).
-
-## Project Structure
+## Technical Architecture
 
 | Source | Responsibility |
 | --- | --- |
@@ -105,14 +83,64 @@ Use `--write` in place of `--check` to apply the formatting. The [ignore file](.
 
 The website build groups related scene files in [versioned packages](tools/art-pack.mjs). Each package preserves the original model and image data. The [loader](src/art.ts) streams progress into the title screen, retries interrupted transfers once and shares loaded artwork across the menu and the course. A model with missing textures cannot replace a saved rider.
 
-The runtime uses TypeScript, Three.js and WebGL 2. The same mathematical surfaces drive movement and foot placement. Each swing runs continuously. Character animation consumes the resulting positions. The production build excludes the route planner and development inspection tools.
+## Physics and Rendering
 
-## Art and Research
+The [simulation](src/sim/game.ts) advances in fixed steps of 1/120 s. The [course geometry](src/sim/course.ts) determines where the rider can stand, land and catch a ledge. The animation system uses the same surfaces to place the rider’s feet.
 
-This is an unofficial interpretation inspired by Rebecca Yarros's *Fourth Wing*. Summaries of chapters 10 and 11 from [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule.
+Each [pendulum](src/sim/swing.ts) keeps moving between catches. Grabbing a sphere transfers momentum to it and shifts its effective centre of mass. On release, the rider carries the swing’s velocity into the jump. The timing of the release changes how far the rider travels.
 
-The playable layout follows the specified mechanics and dimensions. The 3D models use eleven rider portraits and twelve dragon illustrations as references. The academy, heraldry, animation and music were made for the game.
+[Three.js](src/scene/stage.ts) draws the mountain, academy and moving obstacles. The [rider rig](RIDER.md) blends poses and adjusts hand and foot contact. The [dragon flight paths](src/drake/patrol.ts) run above the course. See [Mountain Environment](WORLD.md) for the terrain, lighting and materials.
 
-[`ASSETS.md`](ASSETS.md) records external inputs. The complete distribution notices are in [`public/credits.txt`](public/credits.txt). Retain attribution when publishing captures of the landscape.
+## Local Installation
+
+Install Node.js 24 and npm. Run these commands from the project root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [the local game](http://127.0.0.1:5173/the-gauntlet/). The repository includes the game assets. You can build and play without the original reference illustrations or the optional asset generation tools.
+
+## Testing
+
+Run the simulation and asset tests, then build and preview the game.
+
+```sh
+npm test
+npm run test:assets
+npm run build
+npm run preview
+```
+
+`npm run build` checks the TypeScript source and writes the preview to `dist/` with the base path `/the-gauntlet/`. For browser tests, see [Player Input Tests](QA-INPUT.md) and [Website Release](deploy/README.md#browser-checks). [Validation](VALIDATION.md) records results and limitations for previous releases.
+
+### Production Build
+
+```sh
+npm run build:production
+```
+
+[GitHub Actions](.github/workflows/check.yml) runs both test suites and verifies a clean production build on pull requests and pushes to `main`. Vercel runs the tests and publishes the [website release](deploy/README.md) from `main`. The release excludes the route planner and development inspection tools.
+
+### Formatting
+
+Check the TypeScript and JavaScript files with [Prettier](.prettierrc.json).
+
+```sh
+npx prettier@3.9.9 --check .
+```
+
+Use `--write` in place of `--check` to apply the formatting. The [ignore file](.prettierignore) excludes generated files, including the [portrait frames](src/rider/portrait.ts) and [sound timings](src/sound/clips.ts).
+
+## Asset Credits
+
+The 3D models use eleven AI-generated rider portraits and twelve AI-generated dragon illustrations as references. The academy, heraldry, animations and score were made for the game. See [`ASSETS.md`](ASSETS.md) for the source materials and [`public/credits.txt`](public/credits.txt) for the full distribution notices. Retain the terrain credit when publishing captures of the landscape.
+
+Summaries of chapters 10 and 11 from [SparkNotes](https://www.sparknotes.com/lit/fourth-wing/section3/) and [Reading Seconds](https://readingseconds.com/fourth-wing-chapter-summary/) informed the practice and presentation structure. The [Empyrean Series Fan Club course description](https://empyreanseriesfanclub.com/the-gauntlet/) helped cross-check the switchbacks, obstacles and rescue rule.
 
 The optional asset workshops are documented in the rider, world and sound notes. [Stone and wood](tools/stone.mjs), [scan packing](tools/pack-scans.mjs), [dragon materials](tools/drake-hide.mjs) and [compact texture generation](tools/compact.mjs) are also included. No workshop downloads run during play.
+
+## Licence
+
+The [MIT licence](LICENSE) covers my original code. It excludes the characters, dialogue, artwork, models, music and other game assets. See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for the scope and the terms for individual materials.
