@@ -1,6 +1,6 @@
 # Website Release
 
-Push to `main` in [the-gauntlet](https://github.com/KrishMehta/the-gauntlet) to publish [The Gauntlet](https://krishvmehta.com/the-gauntlet). [Vercel](https://vercel.com/krishs-projects-cacf4ecf/krishvmehta-the-gauntlet/deployments) runs the game and asset tests, then builds the production files. The [website repository](https://github.com/KrishMehta/krishvmehta.com) routes game requests to the current production deployment. No other checkout or upload is required.
+Push to `main` in [the-gauntlet](https://github.com/KrishMehta/the-gauntlet) to publish [The Gauntlet](https://krishvmehta.com/the-gauntlet). Vercel runs the game and asset tests, then builds the production files. A separate website project routes game requests to the current production deployment. No other checkout or upload is required.
 
 ## Build Locally
 
@@ -26,9 +26,9 @@ The [production build](../tools/production.mjs) packages the website release in 
 
 ## Compatibility
 
-The [website routes](https://github.com/KrishMehta/krishvmehta.com/blob/main/vercel.json) keep old bookmarks and asset links working. The public domain and local storage keys stay the same. The game page requests exclusion from indexing. Anyone who has the URL can play.
+The website routes keep old bookmarks and asset links working. The public domain and local storage keys stay the same. The game page requests exclusion from indexing. Anyone who has the URL can play.
 
-The [compatibility directory](compatibility/) preserves versioned dependencies from the [earlier website releases](https://github.com/KrishMehta/the-gauntlet/tree/archive/website-releases). An older tab may still need a rider, texture or script. Never edit a file at an immutable URL. The build rejects conflicting bytes at an existing URL.
+The [compatibility directory](compatibility/) preserves versioned dependencies from the [earlier website releases](https://github.com/KrishMehta/the-gauntlet/tree/archive/website-releases). Git stores identical files in the archive and on `main` as a single object. Keeping these files in the checkout lets shallow clones and source downloads build without fetching the archive tag. Older tabs can still request a rider, texture or script after an update. Never edit a file at an immutable URL. The build rejects conflicting bytes at an existing URL.
 
 To retain another generation for tabs left open during an update, run `node tools/carry-forward.mjs path/to/previous/dist` against the previous verified build. Review any new files under `deploy/compatibility/` and include them with the game change. Routine pushes build automatically.
 
@@ -59,6 +59,6 @@ URL=https://krishvmehta.com/the-gauntlet node tests/playability/revisit.mjs
 URL=https://krishvmehta.com/the-gauntlet node --import tsx tests/playability/session.mjs
 ```
 
-The release check compares the live bytes and verifies redirects, indexing directives and cache rules. See the [website checks](https://github.com/KrishMehta/krishvmehta.com#check-all-three-projects) for homepage and portfolio comparisons.
+The release check compares the live bytes and verifies redirects, indexing directives and cache rules.
 
 To undo a game change, revert its commit on `main` and push the revert. A failed build keeps the previous game live.
